@@ -648,6 +648,74 @@ class TestResources(unittest.TestCase):
         self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
         self.assertNotEqual(Node.get(sibling_node.id).name, "A")
 
+    def test_node_collaboration_scope_other_collaboration_of_same_organization(self):
+        # organizations shared_org and new_org participate in both collaborations,
+        # user_org only in the user's own collaboration
+        shared_org = Organization(name=str(uuid.uuid1()))
+        new_org = Organization(name=str(uuid.uuid1()))
+        user_org = Organization(name=str(uuid.uuid1()))
+        own_col = Collaboration(
+            name=str(uuid.uuid1()), organizations=[shared_org, new_org, user_org]
+        )
+        other_col = Collaboration(
+            name=str(uuid.uuid1()), organizations=[shared_org, new_org]
+        )
+        own_node, _ = self.create_node(organization=shared_org, collaboration=own_col)
+        other_node, _ = self.create_node(
+            organization=shared_org, collaboration=other_col
+        )
+
+        rules = [
+            Rule.get_by_("node", Scope.COLLABORATION, operation)
+            for operation in (
+                Operation.VIEW,
+                Operation.CREATE,
+                Operation.EDIT,
+                Operation.DELETE,
+            )
+        ]
+        headers = self.create_user_and_login(organization=user_org, rules=rules)
+
+        # view
+        results = self.app.get(f"/api/node/{other_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        results = self.app.get(f"/api/node/{own_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.OK)
+
+        # edit
+        name = str(uuid.uuid1())
+        results = self.app.patch(
+            f"/api/node/{other_node.id}", headers=headers, json={"name": name}
+        )
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertNotEqual(Node.get(other_node.id).name, name)
+        results = self.app.patch(
+            f"/api/node/{own_node.id}", headers=headers, json={"name": name}
+        )
+        self.assertEqual(results.status_code, HTTPStatus.OK)
+
+        # create
+        results = self.app.post(
+            "/api/node",
+            headers=headers,
+            json={"collaboration_id": other_col.id, "organization_id": new_org.id},
+        )
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertNotIn("api_key", results.json)
+        results = self.app.post(
+            "/api/node",
+            headers=headers,
+            json={"collaboration_id": own_col.id, "organization_id": new_org.id},
+        )
+        self.assertEqual(results.status_code, HTTPStatus.CREATED)
+
+        # delete
+        results = self.app.delete(f"/api/node/{other_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertIsNotNone(Node.get(other_node.id))
+        results = self.app.delete(f"/api/node/{own_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.OK)
+
     def test_view_organization_node_other_collaboration_of_same_organization(self):
         org = Organization(name=str(uuid.uuid1()))
         org2 = Organization(name=str(uuid.uuid1()))
@@ -3174,8 +3242,15 @@ class TestResources(unittest.TestCase):
         org2 = Organization(name=str(uuid.uuid1()))
         org2.save()
 
-        # test non existing collaboration
+        # test non existing collaboration: without permission this should not
+        # reveal whether the collaboration exists
         headers = self.create_user_and_login()
+        results = self.app.post(
+            "/api/node", headers=headers, json={"collaboration_id": 9999}
+        )
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        rule = Rule.get_by_("node", Scope.GLOBAL, Operation.CREATE)
+        headers = self.create_user_and_login(rules=[rule])
         results = self.app.post(
             "/api/node", headers=headers, json={"collaboration_id": 9999}
         )
@@ -5004,6 +5079,45 @@ class TestResources(unittest.TestCase):
         # Cleanup
         node.delete()
         org.delete()
+
+    def test_reset_api_key_collaboration_scope(self):
+        # shared_org participates in both collaborations, user_org only in the
+        # user's own collaboration
+        shared_org = Organization()
+        user_org = Organization()
+        own_col = Collaboration(organizations=[shared_org, user_org])
+        other_col = Collaboration(organizations=[shared_org])
+        own_node, _ = self.create_node(organization=shared_org, collaboration=own_col)
+        other_node, _ = self.create_node(
+            organization=shared_org, collaboration=other_col
+        )
+
+        rule = Rule.get_by_("node", Scope.COLLABORATION, Operation.EDIT)
+        headers = self.create_user_and_login(organization=user_org, rules=[rule])
+
+        response = self.app.post(
+            "/api/recover/node",
+            headers=headers,
+            json={"id": other_node.id},
+        )
+        self.assertEqual(response.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertNotIn("api_key", response.json)
+
+        response = self.app.post(
+            "/api/recover/node",
+            headers=headers,
+            json={"id": own_node.id},
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertIn("api_key", response.json)
+
+        # Cleanup
+        own_node.delete()
+        other_node.delete()
+        shared_org.delete()
+        user_org.delete()
+        own_col.delete()
+        other_col.delete()
 
     def test_get_task_status(self):
         """Test the /api/task/<id>/status endpoint"""

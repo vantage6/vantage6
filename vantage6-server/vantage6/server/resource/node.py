@@ -382,6 +382,21 @@ class Nodes(NodeBase):
                 "errors": errors,
             }, HTTPStatus.BAD_REQUEST
 
+        org_id = (
+            data["organization_id"]
+            if data.get("organization_id") is not None
+            else g.user.organization_id
+        )
+
+        # check permissions before revealing whether the collaboration or
+        # organization exists
+        if not self.r.allowed_for_org_in_col(
+            P.CREATE, org_id, data["collaboration_id"]
+        ):
+            return {
+                "msg": "You lack the permission to do that!"
+            }, HTTPStatus.UNAUTHORIZED
+
         # check that the collaboration exists
         collaboration = db.Collaboration.get(data["collaboration_id"])
         if not collaboration:
@@ -389,11 +404,6 @@ class Nodes(NodeBase):
                 "msg": f"collaboration id={data['collaboration_id']} " "does not exist"
             }, HTTPStatus.NOT_FOUND  # 404
 
-        org_id = (
-            data["organization_id"]
-            if data.get("organization_id") is not None
-            else g.user.organization_id
-        )
         organization = db.Organization.get(org_id)
 
         # check that the organization exists
@@ -401,12 +411,6 @@ class Nodes(NodeBase):
             return {
                 "msg": f"organization id={org_id} does not exist"
             }, HTTPStatus.NOT_FOUND
-
-        # check permissions
-        if not self.r.allowed_for_org(P.CREATE, org_id):
-            return {
-                "msg": "You lack the permission to do that!"
-            }, HTTPStatus.UNAUTHORIZED
 
         # we need to check that the organization belongs to the
         # collaboration
@@ -501,9 +505,9 @@ class Node(NodeBase):
             return {"msg": f"Node id={id} is not found!"}, HTTPStatus.NOT_FOUND
 
         # check permissions
-        if not self.r.allowed_for_org(
-            P.VIEW, node.organization_id
-        ) or self.is_node_outside_its_collab(node.collaboration_id):
+        if not self.r.allowed_for_org_in_col(
+            P.VIEW, node.organization_id, node.collaboration_id
+        ):
             return {
                 "msg": "You lack the permission to do that!"
             }, HTTPStatus.UNAUTHORIZED
@@ -557,7 +561,9 @@ class Node(NodeBase):
         if not node:
             return {"msg": f"Node id={id} not found"}, HTTPStatus.NOT_FOUND
 
-        if not self.r.allowed_for_org(P.DELETE, node.organization_id):
+        if not self.r.allowed_for_org_in_col(
+            P.DELETE, node.organization_id, node.collaboration_id
+        ):
             return {
                 "msg": "You lack the permission to do that!"
             }, HTTPStatus.UNAUTHORIZED
@@ -645,9 +651,9 @@ class Node(NodeBase):
         if not node:
             return {"msg": f"Node id={id} not found!"}, HTTPStatus.NOT_FOUND
 
-        if not self.r.allowed_for_org(
-            P.EDIT, node.organization_id
-        ) or self.is_node_outside_its_collab(node.collaboration_id):
+        if not self.r.allowed_for_org_in_col(
+            P.EDIT, node.organization_id, node.collaboration_id
+        ):
             return {
                 "msg": "You lack the permission to do that!"
             }, HTTPStatus.UNAUTHORIZED
