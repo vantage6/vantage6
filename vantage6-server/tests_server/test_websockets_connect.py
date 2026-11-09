@@ -74,3 +74,45 @@ class TestSocketConnectAuthentication(unittest.TestCase):
         disconnect.assert_not_called()
         self.assertEqual(socket_session.auth_id, node_id)
         self.assertEqual(socket_session.type, "node")
+
+    def test_node_status_only_sent_to_own_collaboration(self):
+        org = Organization(name=str(uuid1()))
+        col = Collaboration(name=str(uuid1()), organizations=[org])
+        node = Node(
+            name=str(uuid1()),
+            api_key=str(uuid1()),
+            organization=org,
+            collaboration=col,
+        )
+        node.save()
+        node_id = node.id
+        expected_rooms = [
+            f"collaboration_{col.id}",
+            f"collaboration_{col.id}_organization_{org.id}",
+        ]
+
+        socketio = MagicMock()
+        namespace = DefaultSocketNamespace("/tasks", socketio, MagicMock())
+        socket_session = SimpleNamespace()
+        with (
+            patch(f"{MODULE}.verify_jwt_in_request"),
+            patch(f"{MODULE}.get_jwt_identity", return_value=node_id),
+            patch(f"{MODULE}.request", MagicMock(sid="test-sid")),
+            patch(f"{MODULE}.session", socket_session),
+            patch(f"{MODULE}.emit"),
+            patch(f"{MODULE}.join_room"),
+            patch(f"{MODULE}.leave_room"),
+        ):
+            namespace.on_connect()
+            namespace.on_disconnect()
+
+        def event_rooms(event):
+            return [
+                c.kwargs["room"]
+                for c in socketio.emit.call_args_list
+                if c.args[0] == event
+            ]
+
+        self.assertEqual(socket_session.rooms, expected_rooms)
+        self.assertEqual(event_rooms("node-online"), expected_rooms)
+        self.assertEqual(event_rooms("node-offline"), expected_rooms)
