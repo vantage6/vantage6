@@ -38,7 +38,7 @@ def _wait_for_store_to_be_online(
     print_unexpected_error = True
     for _ in range(max_retries):
         try:
-            result = requests.get(f"{local_store_url}{local_store_api_path}/version")
+            result = requests.get(f"{local_store_url}{local_store_api_path}/status")
             if result.status_code == HTTPStatus.OK:
                 ready = True
                 break

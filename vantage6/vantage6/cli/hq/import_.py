@@ -1,7 +1,6 @@
 import sys
 
 import click
-import requests
 import yaml
 from marshmallow import Schema, ValidationError, fields, post_load
 
@@ -42,29 +41,6 @@ def cli_hq_import(ctx: HQContext, file: str, drop_all: bool) -> None:
     The FILE argument should be a path to a yaml file containing the vantage6 formatted
     data to import.
     """
-    info("Validating HQ version: ")
-    info(f"{ctx.config['hq']['baseUrl']}{ctx.config['hq']['apiPath']}/version")
-    response = requests.get(
-        f"{ctx.config['hq']['baseUrl']}{ctx.config['hq']['apiPath']}/version"
-    )
-    if response.status_code != 200:
-        error("Unable to get HQ version")
-        return
-
-    body = response.json()
-    if "version" not in body:
-        error("HQ gave a valid response but did not include the version")
-        return
-
-    # Compare it to this package version
-    hq_version = body["version"]
-    if hq_version != __version__:
-        error(
-            f"You are using CLI version {__version__} but the HQ is running "
-            f"version {hq_version}. Please use the same version of the CLI and HQ."
-        )
-        return
-
     info("Loading and validating import file")
     with open(file, "r") as f:
         import_data = yaml.safe_load(f)
@@ -81,6 +57,21 @@ def cli_hq_import(ctx: HQContext, file: str, drop_all: bool) -> None:
 
     info("Authenticate using admin credentials (opens browser for login)")
     client.authenticate()
+
+    info("Validating HQ version")
+    body = client.util.get_hq_version()
+    if not body or "version" not in body:
+        error("Unable to get HQ version")
+        return
+
+    # Compare it to this package version
+    hq_version = body["version"]
+    if hq_version != __version__:
+        error(
+            f"You are using CLI version {__version__} but the HQ is running "
+            f"version {hq_version}. Please use the same version of the CLI and HQ."
+        )
+        return
 
     # Note: we do not validate that the user has the correct permissions to import data.
     # As the user has access to the `v6 hq import` command, they already have

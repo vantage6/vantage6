@@ -9,9 +9,6 @@ from colorama import Fore, Style
 from vantage6.common import error, info, warning
 from vantage6.common.globals import HTTP_LOCALHOST, InstanceType, Ports
 
-from vantage6.client import Client
-from vantage6.client.utils import LogLevel
-
 from vantage6.cli.common.decorator import click_insert_context
 from vantage6.cli.common.start import execute_cli_start
 from vantage6.cli.context.hub import HubContext
@@ -318,24 +315,19 @@ def _wait_for_hq_to_be_ready(hq_url: str) -> None:
         URL of the hq.
     """
     info("Waiting for HQ to become ready...")
-    client = Client(
-        hq_url=hq_url,
-        auth_url=f"{HTTP_LOCALHOST}:{Ports.SANDBOX_AUTH}",
-        log_level=LogLevel.ERROR,
-    )
     max_retries = 100
     wait_time = 3
     ready = False
     for _ in range(max_retries):
         try:
-            result = client.util.get_hq_health(silent_on_connection_error=True)
-            if result and result.get("api"):
+            if requests.get(f"{hq_url}/status", timeout=5).status_code == 200:
                 info("HQ is ready.")
                 ready = True
                 break
         except requests.RequestException:
-            info("Waiting for HQ to be ready...")
-            time.sleep(wait_time)
+            pass
+        info("Waiting for HQ to be ready...")
+        time.sleep(wait_time)
 
     if not ready:
         error("HQ did not become ready in time. Exiting...")
