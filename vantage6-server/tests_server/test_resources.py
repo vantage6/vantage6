@@ -259,10 +259,32 @@ class TestResources(unittest.TestCase):
         return self.login(user.username)
 
     def test_version(self):
+        # unauthenticated
         rv = self.app.get("/api/version")
-        r = json.loads(rv.data)
-        self.assertIn("version", r)
-        self.assertEqual(r["version"], __version__)
+        self.assertEqual(rv.status_code, HTTPStatus.UNAUTHORIZED)
+
+        # user
+        rv = self.app.get("/api/version", headers=self.create_user_and_login())
+        self.assertEqual(rv.status_code, HTTPStatus.OK)
+        self.assertEqual(rv.json["version"], __version__)
+
+        # node
+        rv = self.app.get("/api/version", headers=self.create_node_and_login())
+        self.assertEqual(rv.status_code, HTTPStatus.OK)
+        self.assertEqual(rv.json["version"], __version__)
+
+    def test_health(self):
+        rv = self.app.get("/api/health")
+        self.assertEqual(rv.status_code, HTTPStatus.UNAUTHORIZED)
+
+        rv = self.app.get("/api/health", headers=self.create_user_and_login())
+        self.assertEqual(rv.status_code, HTTPStatus.OK)
+        self.assertEqual(rv.json, {"database": True})
+
+    def test_status(self):
+        rv = self.app.get("/api/status")
+        self.assertEqual(rv.status_code, HTTPStatus.OK)
+        self.assertEqual(rv.json, {"status": "ok"})
 
     def test_token_different_users(self):
         for type_ in ["root", "admin", "user"]:

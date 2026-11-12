@@ -253,8 +253,8 @@ For Cotopaxi, the following checks are done:
 
 - Check that ghcr.io/vantage6 has updated images ``server:cotopaxi``,
   ``server:cotopaxi-live`` and ``node:cotopaxi``.
-- Check if the (live) server version is updated. Go to:
-  https://cotopaxi.vantage6.ai/version. Check logs if it is not updated.
+- Check if the (live) server version is updated: log in to the UI and check the
+  server version on the home page. Check logs if it is not updated.
 - Release any documentation that may not yet have been released.
 - Upgrade issue status to 'Done' in any relevant issue tracker.
 - Check if nodes are online, and restart them to update to the latest version

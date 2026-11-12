@@ -10,7 +10,10 @@ from vantage6.common import logger_name
 from vantage6.algorithm.store._version import __version__
 
 # TODO move to common / refactor
-from vantage6.algorithm.store.resource import AlgorithmStoreResources
+from vantage6.algorithm.store.resource import (
+    AlgorithmStoreResources,
+    with_authentication,
+)
 
 module_name = logger_name(__name__)
 log = logging.getLogger(module_name)
@@ -47,6 +50,7 @@ def setup(api: Api, api_base: str, services: dict) -> None:
 class Version(AlgorithmStoreResources):
     """Version resource"""
 
+    @with_authentication()
     def get(self):
         """Get version
         ---
@@ -55,6 +59,11 @@ class Version(AlgorithmStoreResources):
         responses:
           200:
             description: Ok
+          401:
+            description: Unauthorized
+
+        security:
+        - bearerAuth: []
 
         tags: ["Other"]
         """

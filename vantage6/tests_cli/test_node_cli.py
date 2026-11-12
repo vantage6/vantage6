@@ -22,7 +22,10 @@ from vantage6.cli.node.stop import cli_node_stop
 from vantage6.cli.node.attach import cli_node_attach
 from vantage6.cli.node.create_private_key import cli_node_create_private_key
 from vantage6.cli.node.clean import cli_node_clean
-from vantage6.cli.node.common import create_client_and_authenticate
+from vantage6.cli.node.common import (
+    create_client_and_authenticate,
+    get_server_version_as_node,
+)
 
 
 class NodeCLITest(unittest.TestCase):
@@ -454,6 +457,31 @@ class NodeCLITest(unittest.TestCase):
         client.side_effect = Exception("Boom!")
         with self.assertRaises(Exception):
             create_client_and_authenticate(ctx)
+
+    @patch("vantage6.cli.node.common.NodeClient")
+    def test_get_server_version_as_node(self, node_client):
+        server_config = {
+            "server_url": "http://localhost",
+            "port": Ports.DEV_SERVER.value,
+            "api_path": "/api",
+        }
+
+        # without API key, no login is attempted
+        ctx = MagicMock(config=server_config)
+        self.assertIsNone(get_server_version_as_node(ctx))
+        node_client.assert_not_called()
+
+        # with API key, log in as node and get the version
+        node_client.return_value.request.return_value = {"version": "4.16.1"}
+        ctx = MagicMock(config={**server_config, "api_key": "secret"})
+        self.assertEqual(get_server_version_as_node(ctx), "4.16.1")
+        node_client.assert_called_once_with(
+            "http://localhost", Ports.DEV_SERVER.value, "/api"
+        )
+        node_client.return_value.authenticate.assert_called_once_with("secret")
+        node_client.return_value.request.assert_called_once_with(
+            "version", attempts_on_timeout=3
+        )
 
     # TODO this function has been moved to the common package. A test should
     # be added there instead of here

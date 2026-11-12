@@ -8,6 +8,7 @@ from colorama import Fore, Style
 
 from vantage6.common import error, info, debug
 from vantage6.common.globals import APPNAME, InstanceType
+from vantage6.common.client.node_client import NodeClient
 from vantage6.client import UserClient
 
 from vantage6.cli.context.node import NodeContext
@@ -27,15 +28,55 @@ def create_client(ctx: NodeContext) -> UserClient:
     UserClient
         vantage6 client
     """
+    host, port, api_path = _get_server_address(ctx)
+    info(f"Connecting to server at '{host}:{port}{api_path}'")
+    return UserClient(host, port, api_path, log_level="warn")
+
+
+def _get_server_address(ctx: NodeContext) -> tuple[str, int, str]:
+    """
+    Get the host, port and API path of the server, as reachable from the CLI.
+
+    Parameters
+    ----------
+    ctx : NodeContext
+        Context of the node loaded from the configuration file
+
+    Returns
+    -------
+    tuple[str, int, str]
+        Host, port and API path of the server
+    """
     host = ctx.config["server_url"]
     # if the server is run locally, we need to use localhost here instead of
     # the host address of docker
     if host in ["http://host.docker.internal", "http://172.17.0.1"]:
         host = "http://localhost"
-    port = ctx.config["port"]
-    api_path = ctx.config["api_path"]
-    info(f"Connecting to server at '{host}:{port}{api_path}'")
-    return UserClient(host, port, api_path, log_level="warn")
+    return host, ctx.config["port"], ctx.config["api_path"]
+
+
+def get_server_version_as_node(ctx: NodeContext) -> str | None:
+    """
+    Get the version of the server by authenticating with the API key of the node.
+
+    Parameters
+    ----------
+    ctx : NodeContext
+        Context of the node loaded from the configuration file
+
+    Returns
+    -------
+    str | None
+        Server version, or None if the node configuration does not contain an
+        API key or the server did not return a version.
+    """
+    api_key = ctx.config.get("api_key")
+    if not api_key:
+        return None
+
+    client = NodeClient(*_get_server_address(ctx))
+    client.authenticate(api_key)
+    return client.request("version", attempts_on_timeout=3).get("version")
 
 
 def create_client_and_authenticate(

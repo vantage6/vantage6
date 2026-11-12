@@ -7,7 +7,7 @@ import logging
 from flask_restful import Api
 from http import HTTPStatus
 from vantage6.common import logger_name
-from vantage6.server.resource import ServicesResources
+from vantage6.server.resource import ServicesResources, only_for
 from vantage6.server._version import __version__
 
 module_name = logger_name(__name__)
@@ -43,6 +43,7 @@ def setup(api: Api, api_base: str, services: dict) -> None:
 # Resources / API's
 # ------------------------------------------------------------------------------
 class Version(ServicesResources):
+    @only_for(("user", "node", "container"))
     def get(self):
         """Get version
         ---
@@ -51,6 +52,11 @@ class Version(ServicesResources):
         responses:
           200:
             description: Ok
+          401:
+            description: Unauthorized
+
+        security:
+        - bearerAuth: []
 
         tags: ["Other"]
         """

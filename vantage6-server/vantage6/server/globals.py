@@ -51,6 +51,7 @@ RESOURCES = [
     "role",
     "rule",
     "health",
+    "status",
     "vpn",
     "port",
     "event",

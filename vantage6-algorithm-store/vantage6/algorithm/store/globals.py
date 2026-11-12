@@ -15,6 +15,7 @@ SERVER_MODULE_NAME = APPNAME + "-algorithm-store"
 # file-names in the resource directory
 RESOURCES = [
     "version",
+    "status",
     "algorithm",
     "vantage6_server",
     "role",
