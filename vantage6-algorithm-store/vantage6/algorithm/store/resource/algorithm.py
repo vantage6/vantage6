@@ -29,6 +29,7 @@ from vantage6.algorithm.store.model.database import Database
 from vantage6.algorithm.store.model.allowed_argument_value import AllowedArgumentValue
 from vantage6.algorithm.store.model.function import Function
 from vantage6.algorithm.store.resource import (
+    can_view_non_approved_algorithm,
     with_permission,
     with_permission_to_view_algorithms,
 )
@@ -729,7 +730,11 @@ class Algorithm(AlgorithmBaseResource):
     def get(self, id):
         """Get algorithm
         ---
-        description: Return an algorithm specified by ID.
+        description: >-
+          Return an algorithm specified by ID.
+
+          Algorithms that are not approved are only returned to their developer,
+          their reviewers and users with permission to view algorithms.
 
         parameters:
           - in: path
@@ -752,7 +757,12 @@ class Algorithm(AlgorithmBaseResource):
         tags: ["Algorithm"]
         """
         algorithm = db_Algorithm.get(id)
-        if not algorithm:
+        # non-approved algorithms are reported as not found to users that may not view
+        # them, so that their existence is not disclosed
+        if not algorithm or (
+            algorithm.status != AlgorithmStatus.APPROVED
+            and not can_view_non_approved_algorithm(algorithm)
+        ):
             return {"msg": "Algorithm not found"}, HTTPStatus.NOT_FOUND
 
         return algorithm_output_schema.dump(algorithm, many=False), HTTPStatus.OK
