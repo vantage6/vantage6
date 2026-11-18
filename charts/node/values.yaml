@@ -73,6 +73,23 @@ node:
 
   share_algorithm_logs: true
 
+  # Restrictions on the algorithm containers. Only disable these if an algorithm image
+  # cannot run without them.
+  algorithm_security:
+    run_as_non_root: true
+    read_only_root_filesystem: true
+    uid: 10001
+    gid: 10001
+
+  # CPU/memory requests and limits for algorithm containers (none by default)
+  # algorithm_resources:
+  #   requests:
+  #     cpu: "1"
+  #     memory: 2Gi
+  #   limits:
+  #     cpu: "4"
+  #     memory: 8Gi
+
   allow_http_polling: false
 
   prometheus:
