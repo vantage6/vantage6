@@ -26,6 +26,14 @@ class TestVersionResources(TestResources):
         self.assertEqual(rv.status_code, HTTPStatus.OK)
         self.assertEqual(rv.json, {"status": "ok"})
 
+        with patch(
+            "vantage6.algorithm.store.resource.status.text",
+            side_effect=Exception("db down"),
+        ):
+            rv = self.app.get("/api/status")
+        self.assertEqual(rv.status_code, HTTPStatus.SERVICE_UNAVAILABLE)
+        self.assertEqual(rv.json, {"status": "unavailable"})
+
 
 if __name__ == "__main__":
     unittest.main()

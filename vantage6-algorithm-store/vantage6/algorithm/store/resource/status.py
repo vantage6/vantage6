@@ -5,7 +5,9 @@ Resources below '/<api_base>/status'
 import logging
 from http import HTTPStatus
 
+from flask.globals import g
 from flask_restful import Api
+from sqlalchemy import text
 
 from vantage6.common import logger_name
 
@@ -50,13 +52,21 @@ class Status(AlgorithmStoreResources):
         """Check if the algorithm store is online
         ---
         description: >-
-          Returns 200 if the algorithm store is online. Does not require
-          authentication and does not return any further information.
+          Returns 200 if the algorithm store is online and can reach its
+          database. Does not require authentication and does not return any
+          further information.
 
         responses:
           200:
             description: Ok
+          503:
+            description: The algorithm store or its database is unavailable
 
         tags: ["Other"]
         """
+        try:
+            g.session.execute(text("SELECT 1"))
+        except Exception:
+            log.exception("Status check: database not responding")
+            return {"status": "unavailable"}, HTTPStatus.SERVICE_UNAVAILABLE
         return {"status": "ok"}, HTTPStatus.OK
