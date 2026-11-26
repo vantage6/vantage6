@@ -63,16 +63,13 @@ def _get_hq_and_auth_url(ctx: NodeContext, use_sandbox_port: bool) -> tuple[str,
     auth_url = ctx.config.get("node", {}).get("keycloak", {}).get(
         "url", None
     ) or os.environ.get(RequiredNodeEnvVars.KEYCLOAK_URL.value)
-    # append the port to the auth URL as it is not included in the config
-    if use_sandbox_port:
-        auth_url = f"{auth_url}:{Ports.SANDBOX_AUTH.value}"
-    else:
-        auth_url = f"{auth_url}:{Ports.DEV_AUTH.value}"
 
     # if the URL is a Kubernetes address, we need to use localhost because here
     # we are connecting from the CLI outside the cluster
     url = _convert_k8s_url_to_localhost(url)
-    auth_url = _convert_k8s_url_to_localhost(auth_url)
+    if auth_url and "svc.cluster.local" in auth_url:
+        auth_port = Ports.SANDBOX_AUTH if use_sandbox_port else Ports.DEV_AUTH
+        auth_url = f"{HTTP_LOCALHOST}:{auth_port.value}"
     return url, auth_url
 
 

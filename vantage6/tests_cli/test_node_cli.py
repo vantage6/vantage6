@@ -681,9 +681,21 @@ class NodeCLITest(unittest.TestCase):
         self.assertEqual(kwargs["node_account_name"], "n1")
         self.assertEqual(kwargs["api_key"], "secret")
         self.assertEqual(kwargs["auth_realm"], "my-realm")
+        # an external auth URL is used as-is
+        self.assertEqual(kwargs["auth_url"], "http://auth")
         node_client.return_value.obtain_new_token.assert_called_once()
         node_client.return_value.request.assert_called_once_with(
             "version", attempts_on_timeout=3
+        )
+
+        # a cluster-internal auth URL is translated to localhost
+        ctx.config["node"]["keycloak"]["url"] = (
+            f"http://kc.ns.svc.cluster.local:{Ports.DEV_AUTH.value}"
+        )
+        get_hq_version_as_node(ctx, use_sandbox_port=True)
+        self.assertEqual(
+            node_client.call_args.kwargs["auth_url"],
+            f"http://localhost:{Ports.SANDBOX_AUTH.value}",
         )
 
     @patch("vantage6.cli.node.start.get_hq_version_as_node")
