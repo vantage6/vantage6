@@ -4,8 +4,10 @@ Resources below '/<api_base>/status'
 
 import logging
 
+from flask.globals import g
 from flask_restful import Api
 from http import HTTPStatus
+from sqlalchemy import text
 from vantage6.common import logger_name
 from vantage6.server.resource import ServicesResources
 
@@ -46,13 +48,20 @@ class Status(ServicesResources):
         """Check if the server is online
         ---
         description: >-
-          Returns 200 if the server is online. Does not require authentication and
-          does not return any further information.
+          Returns 200 if the server is online and can reach its database. Does not
+          require authentication and does not return any further information.
 
         responses:
           200:
             description: Ok
+          503:
+            description: The server or its database is unavailable
 
         tags: ["Other"]
         """
+        try:
+            g.session.execute(text("SELECT 1"))
+        except Exception:
+            log.exception("Status check: database not responding")
+            return {"status": "unavailable"}, HTTPStatus.SERVICE_UNAVAILABLE
         return {"status": "ok"}, HTTPStatus.OK

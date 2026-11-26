@@ -286,6 +286,14 @@ class TestResources(unittest.TestCase):
         self.assertEqual(rv.status_code, HTTPStatus.OK)
         self.assertEqual(rv.json, {"status": "ok"})
 
+        with patch(
+            "vantage6.server.resource.status.text",
+            side_effect=Exception("db down"),
+        ):
+            rv = self.app.get("/api/status")
+        self.assertEqual(rv.status_code, HTTPStatus.SERVICE_UNAVAILABLE)
+        self.assertEqual(rv.json, {"status": "unavailable"})
+
     def test_token_different_users(self):
         for type_ in ["root", "admin", "user"]:
             tokens = self.app.post("/api/token/user", json=self.credentials[type_]).json
