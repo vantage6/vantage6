@@ -89,7 +89,7 @@ class BlobStreamBase(ServicesResources):
     def get_run_by_input_or_result(self, id) -> db_Run | None:
         run = (
             g.session.query(db_Run)
-            .filter((db_Run.input == id) | (db_Run.result == id))
+            .filter((db_Run.arguments == id) | (db_Run.result == id))
             .first()
         )
         return run
@@ -183,7 +183,7 @@ class BlobStream(BlobStreamBase):
             }, HTTPStatus.NOT_FOUND
         if not self.r_run.allowed_for_org_in_col(
             P.VIEW, run.task.init_org_id, run.task.collaboration_id
-        ):
+        ) or not self.container_may_view_task(run.task):
             return {
                 "msg": "You lack the permission to do that!"
             }, HTTPStatus.UNAUTHORIZED

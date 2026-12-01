@@ -224,7 +224,12 @@ class TestResources(TestResourceBase):
         org.save()
         col = Collaboration(organizations=[org])
         col.save()
-        task = Task(collaboration=col, image="some-image", init_org=org)
+        task = Task(
+            collaboration=col,
+            image="some-image",
+            init_org=org,
+            job_id=Task.next_job_id(),
+        )
         task.save()
         res = Run(
             task=task,
@@ -398,7 +403,11 @@ class TestResources(TestResourceBase):
         session.save()
 
         parent_task = Task(
-            collaboration=col, image="some-image", init_org=org, session=session
+            collaboration=col,
+            image="some-image",
+            init_org=org,
+            session=session,
+            job_id=Task.next_job_id(),
         )
         parent_task.save()
         parent_res = Run(
@@ -589,7 +598,11 @@ class TestResources(TestResourceBase):
 
         # containers can only create tasks in the session of their parent task
         parent_task = Task(
-            collaboration=col, image="some-image", init_org=org, session=session
+            collaboration=col,
+            image="some-image",
+            init_org=org,
+            session=session,
+            job_id=Task.next_job_id(),
         )
         parent_task.save()
         Run(
@@ -698,6 +711,7 @@ class TestResources(TestResourceBase):
             init_org=org,
             algorithm_store=store,
             session=session,
+            job_id=Task.next_job_id(),
         )
         parent_task.save()
         Run(

@@ -40,7 +40,12 @@ class TestResources(TestResourceBase):
         # test if container can
         org = Organization()
         col = Collaboration(organizations=[org])
-        task = Task(collaboration=col, image="some-image", init_org=org)
+        task = Task(
+            collaboration=col,
+            image="some-image",
+            init_org=org,
+            job_id=Task.next_job_id(),
+        )
         task.save()
         res = Run(
             task=task,
@@ -53,6 +58,81 @@ class TestResources(TestResourceBase):
         headers = self.login_container(collaboration=col, organization=org, task=task)
         results = self.app.get(f"/api/run?task_id={task.id}", headers=headers)
         self.assertEqual(results.status_code, HTTPStatus.OK)
+
+    def test_container_can_only_view_own_job(self):
+        org = Organization(name=str(uuid.uuid1()))
+        col = Collaboration(name=str(uuid.uuid1()), organizations=[org])
+        col.save()
+
+        def make_task(job_id, parent=None):
+            task = Task(
+                collaboration=col,
+                image="some-image",
+                init_org=org,
+                job_id=job_id,
+                parent=parent,
+            )
+            task.save()
+            run = Run(
+                task=task,
+                organization=org,
+                status=RunStatus.PENDING.value,
+                action=AlgorithmStepType.CENTRAL_COMPUTE.value,
+            )
+            run.save()
+            return task, run
+
+        own_task, _ = make_task(Task.next_job_id())
+        sub_task, sub_run = make_task(own_task.job_id, parent=own_task)
+        other_task, other_run = make_task(Task.next_job_id())
+
+        headers = self.login_container(
+            collaboration=col, organization=org, task=own_task
+        )
+
+        for endpoint in ["run", "result"]:
+            res = self.app.get(f"/api/{endpoint}/{sub_run.id}", headers=headers)
+            self.assertEqual(res.status_code, HTTPStatus.OK)
+            res = self.app.get(f"/api/{endpoint}/{other_run.id}", headers=headers)
+            self.assertEqual(res.status_code, HTTPStatus.UNAUTHORIZED)
+
+            res, runs = self.paginated_list(
+                f"/api/{endpoint}?collaboration_id={col.id}", headers=headers
+            )
+            self.assertEqual(res.status_code, HTTPStatus.OK)
+            self.assertNotIn(other_run.id, [r["id"] for r in runs])
+            self.assertIn(sub_run.id, [r["id"] for r in runs])
+
+            res, runs = self.paginated_list(
+                f"/api/{endpoint}?task_id={other_task.id}", headers=headers
+            )
+            self.assertEqual(runs, [])
+
+        for task, status in [
+            (sub_task, HTTPStatus.OK),
+            (other_task, HTTPStatus.UNAUTHORIZED),
+        ]:
+            res = self.app.get(f"/api/task/{task.id}", headers=headers)
+            self.assertEqual(res.status_code, status)
+            res = self.app.get(f"/api/task/{task.id}/status", headers=headers)
+            self.assertEqual(res.status_code, status)
+
+        res, tasks = self.paginated_list(
+            f"/api/task?collaboration_id={col.id}", headers=headers
+        )
+        self.assertEqual(res.status_code, HTTPStatus.OK)
+        self.assertEqual(
+            sorted(t["id"] for t in tasks), sorted([own_task.id, sub_task.id])
+        )
+
+        other_run.result = str(uuid.uuid4())
+        other_run.save()
+        res = self.app.get(f"/api/blobstream/{other_run.result}", headers=headers)
+        self.assertEqual(res.status_code, HTTPStatus.UNAUTHORIZED)
+
+        # users are unaffected
+        res = self.app.get(f"/api/run/{other_run.id}", headers=self.login_as_root())
+        self.assertEqual(res.status_code, HTTPStatus.OK)
 
     def test_run_patch_fails_pending_siblings(self):
         org1 = Organization(name=str(uuid.uuid1()))
