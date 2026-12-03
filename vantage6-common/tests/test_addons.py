@@ -1,13 +1,9 @@
 from unittest import TestCase
 
-from docker.errors import InvalidRepository
-
-from vantage6.common.docker.addons import parse_image_name
+from vantage6.common.docker.addons import InvalidRepository, parse_image_name
 
 
-# These tests are adapted from [1]. We do this because parse_image_name uses
-# internal docker-py functions, which may change without notice in future
-# versions.
+# These tests are adapted from [1], from which the parsing functions are copied.
 # [1]: https://github.com/docker/docker-py/blob/9ad4bddc9ee23f3646f256280a21ef86274e39bc/tests/unit/auth_test.py#L27s
 class TestParseImageName(TestCase):
     def test_parse_image_name_hub_library_image(self):
@@ -78,6 +74,10 @@ class TestParseImageName(TestCase):
     def test_parse_image_name_invalid(self):
         with self.assertRaises(InvalidRepository):
             parse_image_name("-gecko.com/image")
+
+    def test_parse_image_name_with_scheme(self):
+        with self.assertRaises(InvalidRepository):
+            parse_image_name("https://my.registry.net/image")
 
     def test_parse_image_different_tag(self):
         self.assertEqual(parse_image_name("image:tag"), ("docker.io", "image", "tag"))
