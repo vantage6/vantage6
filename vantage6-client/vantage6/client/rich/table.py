@@ -1,4 +1,3 @@
-import pandas as pd
 import rich.errors
 from rich.console import Console
 from rich.panel import Panel
@@ -73,21 +72,18 @@ def rich_dataframe_schema_table(
     if not columns:
         console.print("No columns found in the dataframe.")
         return
-    df = pd.DataFrame(columns)
-
-    grouped_df = (
-        df.groupby(["name", "dtype"])["node_id"]
-        .apply(lambda x: ", ".join(map(str, x)))
-        .reset_index()
-    )
+    nodes_per_column: dict[tuple[str, str], list[str]] = {}
+    for column in columns:
+        key = (column["name"], column["dtype"])
+        nodes_per_column.setdefault(key, []).append(str(column["node_id"]))
 
     table = Table(title="Dataframe Schema")
     table.add_column("Column Name", justify="left", no_wrap=True)
     table.add_column("Data Type", justify="left")
     table.add_column("Nodes", justify="right")
 
-    for _, row in grouped_df.iterrows():
-        table.add_row(row["name"], row["dtype"], row["node_id"])
+    for (name, dtype), node_ids in sorted(nodes_per_column.items()):
+        table.add_row(name, dtype, ", ".join(node_ids))
 
     out = Panel("No columns found in the dataframe.") if table.row_count == 0 else table
     if print_table:
