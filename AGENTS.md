@@ -259,4 +259,5 @@ v6 sandbox new \
 
 - **unit_tests.yml**: `make install-dev` + `ruff check` + `coverage run utest.py`
 - **code-style.yml**: `ruff check .` + `ruff format --check .`
+- **e2e_sandbox.yml**: runs the average algorithm on a sandbox in a kind cluster, with images built from the PR
 - **release.yml**: publishes to PyPI via `make publish`

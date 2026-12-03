@@ -44,6 +44,10 @@ keycloak:
       # Name of the public client. If not set, global.keycloak.publicClient is used,
       # and if that is not set either, "public_client".
       # name: public_client
+      # Allow users to log in with username and password directly (OAuth password
+      # grant) instead of through the browser. Only enable this in test environments
+      # such as the sandbox, never in production.
+      # directAccessGrantsEnabled: false
 
 
 # PostgreSQL configuration for Keycloak

@@ -3,6 +3,8 @@ import json
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+from keycloak import KeycloakError
+
 from vantage6.common.globals import STRING_ENCODING
 
 from vantage6.client import UserClient
@@ -26,6 +28,50 @@ FAKE_NAME = "john doe"
 
 
 class TestClient(TestCase):
+    def test_authenticate_sandbox_user(self):
+        client = UserClient(hq_url=HOST, auth_url=AUTH_URL)
+        client.kc_openid = MagicMock()
+        client.kc_openid.token.return_value = {"refresh_token": "refresh"}  # nosec B105
+
+        with (
+            patch.object(
+                client, "_obtain_tokens_per_audience", return_value=True
+            ) as mock_tokens,
+            patch.object(client, "_finalize_successful_authentication") as mock_final,
+        ):
+            client.authenticate_sandbox_user(FAKE_USERNAME, FAKE_PASSWORD)
+
+        _, kwargs = client.kc_openid.token.call_args
+        self.assertEqual(kwargs["grant_type"], "password")
+        self.assertEqual(kwargs["username"], FAKE_USERNAME)
+        self.assertEqual(client._refresh_token, "refresh")
+        mock_tokens.assert_called_once()
+        mock_final.assert_called_once()
+
+    def test_authenticate_sandbox_user_refused(self):
+        client = UserClient(hq_url=HOST, auth_url=AUTH_URL)
+        client.kc_openid = MagicMock()
+        # e.g. the Keycloak client does not allow the password grant
+        client.kc_openid.token.side_effect = KeycloakError("unauthorized_client")
+
+        with (
+            patch.object(client, "_finalize_successful_authentication") as mock_final,
+            self.assertRaises(KeycloakError),
+        ):
+            client.authenticate_sandbox_user(FAKE_USERNAME, FAKE_PASSWORD)
+        mock_final.assert_not_called()
+
+    def test_authenticate_sandbox_user_no_tokens(self):
+        client = UserClient(hq_url=HOST, auth_url=AUTH_URL)
+        client.kc_openid = MagicMock()
+        client.kc_openid.token.return_value = {"refresh_token": "refresh"}  # nosec B105
+
+        with (
+            patch.object(client, "_obtain_tokens_per_audience", return_value=False),
+            self.assertRaises(RuntimeError),
+        ):
+            client.authenticate_sandbox_user(FAKE_USERNAME, FAKE_PASSWORD)
+
     # def test_post_task(self):
     #     post_input = TestClient.post_task_on_mock_client(SAMPLE_INPUT)
     #     decoded_input = base64.b64decode(post_input)

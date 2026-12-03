@@ -183,6 +183,11 @@ keycloak:
         # allow logging in via a local UI
         - "http://localhost:7600/*"
         {% endif %}
+      {% if keycloak.publicClient is defined and keycloak.publicClient.directAccessGrantsEnabled %}
+      # Allow logging in with username and password from scripts, without a browser.
+      # Only for test environments such as the sandbox, never in production.
+      directAccessGrantsEnabled: true
+      {% endif %}
 
     {% if keycloak.standalone is defined and keycloak.standalone %}
     hq_admin_client_secret: {{ yaml_sq(keycloak.hqAdminClientSecret | default('myadminclientsecret')) }}

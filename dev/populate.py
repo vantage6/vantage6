@@ -78,6 +78,8 @@ report_populate_hub = populate_hub_dev(
     auth_url="http://localhost:7680",
     number_of_nodes=number_of_nodes,
     node_config_creation_details=node_config_creation_details,
+    # the admin user that devspace.yaml creates in Keycloak
+    admin_credentials=("admin", "admin"),
 )
 
 # Create marker file

@@ -466,23 +466,26 @@ the following CLI command:
 
 .. code:: bash
 
+   # Run the default test script, which runs the average algorithm
+   v6 test client-script --create-sandbox
+
+   # OR
    # Run your own script
    v6 test client-script --create-sandbox --script path/to/test_script.py
 
    # OR
    # provide task arguments to the default test script
-   v6 test client-script --create-sandbox --task-arguments "{ 'collaboration': 1, 'organizations': [1], 'name': 'task_name', 'image': 'my_image', 'description': '', 'method': 'my_method', 'arguments': {'column_name': 'my_column'}, 'databases': [{'label': 'db_label'}]}"
-
-.. note::
-
-    For v5.0, you need to have a sandbox that already has extracted dataframes in the
-    database, or the test script should create them. We hope to add features to make
-    this easier in the future.
-
+   v6 test client-script --create-sandbox --task-arguments "{ 'collaboration': 1, 'organizations': [1], 'name': 'task_name', 'image': 'my_image', 'description': '', 'method': 'my_method', 'arguments': {'column_name': 'my_column'}, 'databases': [{'label': 'db_label'}], 'action': 'central_compute'}"
 
 The commands above will create a sandbox and run the test script on that sandbox. The
-infrastructure contains a default test script that creates a task where only the
-arguments for ``client.task.create`` have to be provided.
+command exits with the exit code of the test script, so you can also use it in a CI
+pipeline.
+
+Without arguments, the default test script runs the average algorithm on the sandbox
+data and checks the result. With ``--task-arguments``, it creates the task you
+describe, where only the arguments for ``client.task.create`` have to be provided.
+Databases that you give by ``label`` are first turned into dataframes with the
+``read_csv`` function of the ``extract-basics`` algorithm.
 
 The more flexible, but more complex, option is to write your own test script.
 In this case, the script should contain the code to run and test the algorithm, and
