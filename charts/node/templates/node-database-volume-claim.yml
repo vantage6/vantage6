@@ -13,6 +13,8 @@ spec:
   resources:
     requests:
       storage: {{ $.Values.node.persistence.database.size }}
+  # Bind to this release's volume: the labels below are shared by all nodes.
+  volumeName: {{ include "node.databasePvName" (dict "releaseName" $.Release.Name "databaseName" .name) }}
   selector:
     matchLabels:
       type: local-database

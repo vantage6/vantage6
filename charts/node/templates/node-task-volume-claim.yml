@@ -10,6 +10,8 @@ spec:
     requests:
       storage: {{ .Values.node.persistence.tasks.size }}
   storageClassName: {{ .Values.node.persistence.tasks.storageClass }}
+  # Bind to this release's volume: the label below is shared by all nodes.
+  volumeName: {{ .Release.Name }}-task-pv
   selector:
     matchLabels:
       type: local-tasks
