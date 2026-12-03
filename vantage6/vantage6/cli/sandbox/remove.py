@@ -28,7 +28,7 @@ from vantage6.cli.node.common.private_key import (
 @click.option(
     "--data-dir",
     "custom_data_dir",
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, path_type=Path),
     default=None,
     help="Path to a custom data directory to use. This option is especially useful "
     "on WSL because of mount issues for default directories. Use the same value as "

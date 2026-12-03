@@ -100,7 +100,7 @@ TEST_FILE_PATH = Path(__file__).parent / "algo_test_scripts" / "algo_test_script
 )
 @click.option(
     "--data-dir",
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, path_type=Path),
     default=None,
     help="Path to a custom data directory for the sandbox. Only used with "
     "--create-sandbox.",
