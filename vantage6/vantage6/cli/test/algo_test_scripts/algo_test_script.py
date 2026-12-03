@@ -110,6 +110,9 @@ def create_dataframes(client: Client, task_args: dict, store_id: int | None) -> 
             # dataframe names must be unique within a session
             name=f"{database['label']}_{int(time.time() * 1000)}",
         )
+        if "last_session_task" not in dataframe:
+            error(f"Could not create the dataframe: {dataframe.get('msg', dataframe)}")
+            sys.exit(1)
         extraction_task_id = dataframe["last_session_task"]["id"]
         client.wait_for_results(extraction_task_id)
         if client.task.get(extraction_task_id)["status"] != TaskStatus.COMPLETED:
