@@ -1,0 +1,24 @@
+# kind cluster for the end-to-end sandbox test (.github/workflows/e2e_sandbox.yml).
+#
+# The sandbox exposes its services on NodePorts, which are forwarded to the same ports
+# on the runner. The sandbox stores its data in host paths, so the data directory is
+# mounted at the same path in the kind node.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: /tmp/v6-sandbox
+        containerPath: /tmp/v6-sandbox
+    extraPortMappings:
+      # UI, HQ, algorithm store, Prometheus and auth (see Ports.SANDBOX_*)
+      - containerPort: 30760
+        hostPort: 30760
+      - containerPort: 30761
+        hostPort: 30761
+      - containerPort: 30762
+        hostPort: 30762
+      - containerPort: 30763
+        hostPort: 30763
+      - containerPort: 30764
+        hostPort: 30764

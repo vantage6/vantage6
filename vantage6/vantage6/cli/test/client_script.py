@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -8,8 +9,15 @@ from rich.console import Console
 
 from vantage6.cli.sandbox.new import cli_new_sandbox
 from vantage6.cli.sandbox.remove import cli_sandbox_remove
-from vantage6.cli.sandbox.start import cli_sandbox_start
+from vantage6.cli.sandbox.start import (
+    cli_sandbox_start,
+    get_sandbox_admin_credentials,
+)
 from vantage6.cli.sandbox.stop import cli_sandbox_stop
+from vantage6.cli.test.algo_test_scripts.algo_test_script import (
+    PASSWORD_ENV_VAR,
+    USERNAME_ENV_VAR,
+)
 from vantage6.cli.utils import prompt_config_name
 
 TEST_FILE_PATH = Path(__file__).parent / "algo_test_scripts" / "algo_test_script.py"
@@ -18,15 +26,18 @@ TEST_FILE_PATH = Path(__file__).parent / "algo_test_scripts" / "algo_test_script
 @click.command()
 @click.option(
     "--script",
-    type=click.Path(),
-    # default=TEST_FILE_PATH,
-    help="Path of the script to test the algorithm.",
+    type=click.Path(exists=True),
+    default=None,
+    help="Path of the script to test the algorithm. By default, a script is used that "
+    "runs the average algorithm, or the task given with --task-arguments.",
 )
 @click.option(
     "--task-arguments",
     type=str,
     default=None,
-    help="Arguments to be provided to Task.create function. If --script is provided, this should not be set.",
+    help="Arguments to be provided to the Task.create function, used by the default "
+    "script. Databases given by label are turned into dataframes first. Cannot be "
+    "combined with --script.",
 )
 @click.option(
     "--create-sandbox",
@@ -87,6 +98,19 @@ TEST_FILE_PATH = Path(__file__).parent / "algo_test_scripts" / "algo_test_script
     help="Add a dataset to the nodes. The first argument is the label of the database, "
     "the second is the path to the dataset file.",
 )
+@click.option(
+    "--data-dir",
+    type=click.Path(exists=True),
+    default=None,
+    help="Path to a custom data directory for the sandbox. Only used with "
+    "--create-sandbox.",
+)
+@click.option(
+    "--local-chart-dir",
+    type=click.Path(exists=True),
+    default=None,
+    help="Local chart repository to use to create or start the sandbox.",
+)
 @click.pass_context
 def cli_test_client_script(
     click_ctx: click.Context,
@@ -104,15 +128,19 @@ def cli_test_client_script(
     extra_node_config: Path,
     keep: bool,
     add_dataset: list[tuple[str, Path]] = (),
-) -> int:
+    data_dir: Path | None = None,
+    local_chart_dir: Path | None = None,
+) -> None:
     """
     Run a script for testing an algorithm on a sandbox network.
-    The path to the script must be provided as an argument.
+
+    Without --script and --task-arguments, the default script runs the average
+    algorithm and checks its result. The command exits with the exit code of the
+    script, so that it can be used in CI.
     """
-    if not (script or task_arguments):
-        raise click.UsageError("--script or --task-arguments must be set.")
-    elif script and task_arguments:
+    if script and task_arguments:
         raise click.UsageError("--script and --task-arguments cannot be set together.")
+    script = script or TEST_FILE_PATH
 
     # Check if the task_arguments is a valid JSON string
     if task_arguments:
@@ -137,6 +165,8 @@ def cli_test_client_script(
             extra_auth_config=extra_auth_config,
             extra_node_config=extra_node_config,
             add_dataset=add_dataset,
+            data_dir=data_dir,
+            local_chart_dir=local_chart_dir,
         )
 
     # start the server and nodes
@@ -147,16 +177,23 @@ def cli_test_client_script(
             node_image=node_image,
             extra_node_config=extra_node_config,
             add_dataset=add_dataset,
+            local_chart_dir=local_chart_dir,
         )
 
-    # run the test script and get the result
-    if not task_arguments:
-        subprocess_args = ["python", script]
-    else:
-        subprocess_args = ["python", script, task_arguments]
+    # run the test script and get the result. Pass the credentials of the sandbox
+    # admin, so that the script can log in without a browser.
+    subprocess_args = [sys.executable, str(script)]
+    if task_arguments:
+        subprocess_args.append(task_arguments)
+
+    env = os.environ.copy()
+    credentials = get_sandbox_admin_credentials(name)
+    if credentials:
+        env.setdefault(USERNAME_ENV_VAR, credentials[0])
+        env.setdefault(PASSWORD_ENV_VAR, credentials[1])
 
     result = subprocess.run(
-        subprocess_args, stdout=sys.stdout, stderr=sys.stderr, check=False
+        subprocess_args, stdout=sys.stdout, stderr=sys.stderr, env=env, check=False
     )
 
     # check the exit code. If the test passed, it should be 0
@@ -175,6 +212,8 @@ def cli_test_client_script(
         if start_sandbox or create_sandbox:
             click_ctx.invoke(cli_sandbox_stop, name=name)
         if create_sandbox:
-            click_ctx.invoke(cli_sandbox_remove, name=name)
+            click_ctx.invoke(cli_sandbox_remove, name=name, custom_data_dir=data_dir)
 
-    return result.returncode
+    # click ignores the return value of a command, so exit explicitly to give the
+    # exit code of the test script
+    sys.exit(result.returncode)

@@ -291,6 +291,8 @@ deployments:
             publicClient:
               redirectUris:
                 - "http://localhost:7600/*"
+              # let scripts log in with username and password, without a browser
+              directAccessGrantsEnabled: true
 
 
   # The HQ deployment contains the HQ, database, rabbit mq and the UI. The

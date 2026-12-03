@@ -186,6 +186,46 @@ class UserClient(ClientBase):
 
         self._finalize_successful_authentication()
 
+    def authenticate_sandbox_user(self, username: str, password: str) -> None:
+        """Authenticate as a sandbox user with username and password
+
+        This logs in without a browser, so that scripts can run against a sandbox,
+        e.g. in CI. It only works if the Keycloak client allows logging in with
+        username and password (``directAccessGrantsEnabled``), which is only the
+        case in a sandbox. Use ``authenticate()`` otherwise.
+
+        Parameters
+        ----------
+        username : str
+            The username to log in with
+        password : str
+            The password of the user
+
+        Raises
+        ------
+        KeycloakError
+            If Keycloak refuses the login, e.g. because the credentials are wrong or
+            the hub does not allow logging in with a password
+        RuntimeError
+            If no tokens could be obtained for HQ and the algorithm stores
+        """
+        token = self.kc_openid.token(
+            grant_type="password",
+            username=username,
+            password=password,
+            # as in authenticate(): the refresh token must cover both audiences, so
+            # that tokens for HQ and the stores can be obtained with it
+            scope=f"openid {HQ_AUDIENCE_SCOPE} {STORE_AUDIENCE_SCOPE}",
+        )
+
+        # As in authenticate(), the login token is only used to get a token per
+        # audience.
+        self._refresh_token = token.get("refresh_token")
+        if not self._obtain_tokens_per_audience():
+            raise RuntimeError("Could not get tokens for HQ and the algorithm stores")
+
+        self._finalize_successful_authentication()
+
     def _obtain_tokens_per_audience(self) -> bool:
         """
         Use the refresh token to get a token that is only valid at HQ and one that is
