@@ -2912,6 +2912,7 @@ dependencies = [
     { name = "schema" },
     { name = "sqlalchemy" },
     { name = "vantage6" },
+    { name = "vantage6-backend-common" },
     { name = "vantage6-common" },
 ]
 
@@ -2930,6 +2931,7 @@ requires-dist = [
     { name = "schema", specifier = "==0.7.5" },
     { name = "sqlalchemy", specifier = "==2.0.37" },
     { name = "vantage6", editable = "vantage6" },
+    { name = "vantage6-backend-common", editable = "vantage6-backend-common" },
     { name = "vantage6-common", editable = "vantage6-common" },
 ]
 
@@ -3146,6 +3148,7 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "traitlets" },
     { name = "vantage6" },
+    { name = "vantage6-backend-common" },
     { name = "vantage6-common" },
     { name = "werkzeug" },
 ]
@@ -3175,6 +3178,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = "==2.0.37" },
     { name = "traitlets", specifier = "==5.8.1" },
     { name = "vantage6", editable = "vantage6" },
+    { name = "vantage6-backend-common", editable = "vantage6-backend-common" },
     { name = "vantage6-common", editable = "vantage6-common" },
     { name = "werkzeug", specifier = "==3.1.9" },
 ]
