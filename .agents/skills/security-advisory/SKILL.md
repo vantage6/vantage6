@@ -73,12 +73,6 @@ release branch (not from the fork's default branch). If no `release/*` branches 
 back to the default branch. State which branch was picked and why at Gate 2 — this is a
 default, not a silent choice, and the user can redirect it.
 
-Change files only with your tool's file-edit and file-write tools (e.g. `Edit` and
-`Write` in Claude Code), never with shell commands such as `sed`, `awk`, `echo >`, or
-inline Python scripts. An edit tool call shows the exact change, so the user can
-approve it at a glance. Generated files are the exception: regenerate them with the
-project's own command (e.g. `make lock`, `ruff format`).
-
 Before presenting anything, run `git status` and `git diff --stat` and check that every
 changed file is actually part of the fix. Environment setup in the working copy (creating a
 venv, installing dependencies) can leave unrelated lockfile churn (`uv.lock`,
