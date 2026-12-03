@@ -2864,6 +2864,8 @@ dependencies = [
     { name = "kubernetes" },
     { name = "marshmallow" },
     { name = "pandas" },
+    { name = "pyfiglet" },
+    { name = "pyyaml" },
     { name = "questionary" },
     { name = "rich" },
     { name = "schema" },
@@ -2885,6 +2887,8 @@ requires-dist = [
     { name = "kubernetes", specifier = "==36.0.2" },
     { name = "marshmallow", specifier = "==3.26.2" },
     { name = "pandas", specifier = ">=2.2.3" },
+    { name = "pyfiglet", specifier = "==1.0.4" },
+    { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "questionary", specifier = "==2.1.1" },
     { name = "rich", specifier = "==13.5.2" },
     { name = "schema", specifier = "==0.7.5" },
@@ -3099,10 +3103,7 @@ dependencies = [
     { name = "colorama" },
     { name = "cryptography" },
     { name = "docker" },
-    { name = "pyfiglet" },
-    { name = "pyyaml" },
     { name = "requests" },
-    { name = "schema" },
 ]
 
 [package.metadata]
@@ -3112,10 +3113,7 @@ requires-dist = [
     { name = "colorama", specifier = "==0.4.6" },
     { name = "cryptography", specifier = "==50.0.0" },
     { name = "docker", specifier = ">=7.1.0" },
-    { name = "pyfiglet", specifier = "==1.0.4" },
-    { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "requests", specifier = ">=2.32.4" },
-    { name = "schema", specifier = "==0.7.5" },
 ]
 
 [[package]]
