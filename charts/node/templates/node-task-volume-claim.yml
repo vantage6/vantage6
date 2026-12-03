@@ -1,4 +1,3 @@
-{{- if not (lookup "v1" "PersistentVolumeClaim" "" (printf "%s-task-pvc" .Release.Name)) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -11,7 +10,8 @@ spec:
     requests:
       storage: {{ .Values.node.persistence.tasks.size }}
   storageClassName: {{ .Values.node.persistence.tasks.storageClass }}
+  # Bind to this release's volume: the label below is shared by all nodes.
+  volumeName: {{ .Release.Name }}-task-pv
   selector:
     matchLabels:
       type: local-tasks
-{{- end }}
