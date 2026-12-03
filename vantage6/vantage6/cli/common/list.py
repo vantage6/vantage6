@@ -2,7 +2,6 @@ import click
 from colorama import Fore, Style
 
 from vantage6.common import warning
-from vantage6.common.context import AppContext
 from vantage6.common.globals import (
     APPNAME,
     SANDBOX_SUFFIX,
@@ -12,6 +11,7 @@ from vantage6.common.kubernetes.utils import running_in_wsl
 
 from vantage6.cli.common.utils import find_running_service_names
 from vantage6.cli.context import select_context_class
+from vantage6.cli.context.base import AppContext
 
 
 def get_configuration_list(instance_type: InstanceType) -> None:
