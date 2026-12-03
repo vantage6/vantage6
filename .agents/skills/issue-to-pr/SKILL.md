@@ -106,6 +106,12 @@ gate this workflow leaves out.
 
 Branch first (never commit directly to the base branch). Then implement the plan.
 
+Change files only with your tool's file-edit and file-write tools (e.g. `Edit` and
+`Write` in Claude Code), never with shell commands such as `sed`, `awk`, `echo >`, or
+inline Python scripts. An edit tool call shows the exact change, so the user can
+approve it at a glance. Generated files are the exception: regenerate them with the
+project's own command (e.g. `make lock`, `ruff format`).
+
 Match the surrounding code's idiom, naming, and comment density. Run the project's
 tests, linter, and typechecker; if the repo has a `verify` skill or equivalent, use it.
 
