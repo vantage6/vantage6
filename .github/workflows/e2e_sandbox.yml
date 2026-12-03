@@ -68,6 +68,9 @@ jobs:
           kind load docker-image ci-node:local ci-store:local --name v6
 
       - name: Create sandbox and run the average algorithm
+        # Fail the step (rather than letting the job be cancelled) if it hangs, so
+        # that the next step still shows the cluster state
+        timeout-minutes: 35
         run: |
           # Containers in the sandbox write to the data directory as other users
           umask 0000
@@ -77,12 +80,15 @@ jobs:
             --local-chart-dir charts --data-dir "$DATA_DIR" --keep < /dev/null
 
       - name: Show cluster state and logs
-        if: failure()
+        if: failure() || cancelled()
         run: |
           kubectl get pods -A -o wide
+          kubectl describe node | sed -n '/Allocated resources/,/Events/p'
           kubectl get events -A --sort-by=.lastTimestamp | tail -n 100
           for pod in $(kubectl get pods -o name); do
             echo "::group::$pod"
+            kubectl describe "$pod" | sed -n '/^Containers:/,$p' || true
             kubectl logs "$pod" --all-containers --tail=300 || true
+            kubectl logs "$pod" --all-containers --previous --tail=100 || true
             echo "::endgroup::"
           done
