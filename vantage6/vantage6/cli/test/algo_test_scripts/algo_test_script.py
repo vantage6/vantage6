@@ -33,7 +33,7 @@ from vantage6.cli.globals import DefaultDatasets
 log = logging.getLogger(__name__)
 
 USERNAME_ENV_VAR = "V6_SANDBOX_USERNAME"
-PASSWORD_ENV_VAR = "V6_SANDBOX_PASSWORD"
+PASSWORD_ENV_VAR = "V6_SANDBOX_PASSWORD"  # nosec B105: name of an env var
 
 # algorithm that creates a dataframe from a CSV file
 EXTRACT_IMAGE = "ghcr.io/vantage6/algorithm/extract-basics:latest"

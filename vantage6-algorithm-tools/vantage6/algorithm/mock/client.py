@@ -517,6 +517,7 @@ class MockUserClient(MockBaseClient):
                 "_obtain_tokens_per_audience",
                 "auth_client",
                 "auth_realm",
+                "authenticate_sandbox_user",
                 "authenticate_service_account",
                 "initialize_service_account",
                 "is_service_account",
