@@ -1578,6 +1578,7 @@ class ContainerManager:
                 )
 
                 logs = self._get_logs(run_io)
+                run_io.save_logs(logs)
 
                 self.log.info(
                     "Sending results of run_id=%s and task_id=%s back to HQ",
@@ -1875,6 +1876,7 @@ class ContainerManager:
             logs += "\n\nAlgorithm was killed by user request."
         elif initiator == KillInitiator.NODE_SHUTDOWN:
             logs += "\n\nAlgorithm was killed because the node was shut down."
+        run_io.save_logs(logs)
         self.num_active_tasks -= 1
         delete_run_related_pods(
             run_id=run_io.run_id,

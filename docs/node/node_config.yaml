@@ -60,8 +60,8 @@ node:
   proxyPort: 7654
 
   # Storage settings on host of the node machine. This defines where the database is
-  # stored as well as the task directory (which will contain the input/output of the
-  # tasks).
+  # stored as well as the task directory (which will contain the input/output and
+  # algorithm logs of the tasks).
   persistence:
     tasks:
       storageClass: local-storage
@@ -122,8 +122,8 @@ node:
   # data is shared. Default true.
   share_config: true
 
-  # Whether or not to share algorithm logs with HQ. Otherwise they will only be
-  # displayed as part of the node logs. Default is true.
+  # Whether or not to share algorithm logs with HQ. They are always stored in the task
+  # directory of the node. Default is true.
   # NOTE: It's recommented to set this to false when using sensitive data
   share_algorithm_logs: true
 

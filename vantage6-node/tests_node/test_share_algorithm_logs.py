@@ -54,6 +54,35 @@ class TestContainerManagerLogSharing(unittest.TestCase):
             namespace="/tasks",
         )
 
+    def test_logs_saved_on_node_when_sharing_disabled(self):
+        manager = self._make_manager(False)
+        manager.ctx = Mock(config={})
+        manager.num_active_tasks = 1
+        manager.task_job_label_selector = "app=vantage6-run"
+        manager.batch_api = Mock()
+        job = Mock()
+        job.status.succeeded = 1
+        job.metadata.annotations = {
+            "task_id": "2",
+            "task_parent_id": "",
+            "init_org_id": "5",
+        }
+        manager.batch_api.list_namespaced_job.return_value.items = [job]
+        manager.core_api.read_namespaced_pod_log.return_value.data = (
+            b"hello from algorithm"
+        )
+
+        with (
+            patch("vantage6.node.k8s.container_manager.RunIO") as run_io_class,
+            patch("vantage6.node.k8s.container_manager.delete_run_related_pods"),
+        ):
+            run_io = run_io_class.from_dict.return_value
+            run_io.process_output.return_value = (b"", RunStatus.COMPLETED)
+            manager.process_next_completed_run()
+
+        run_io.save_logs.assert_called_once()
+        self.assertIn("hello from algorithm", run_io.save_logs.call_args.args[0])
+
 
 class TestFinishedTaskLogSharing(unittest.TestCase):
     def _make_node(self, share_algorithm_logs: bool) -> Node:
