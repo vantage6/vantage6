@@ -414,6 +414,10 @@ class SandboxHubConfigManager(BaseSandboxConfigManager):
                     "redirectUris": [
                         f"{HTTP_LOCALHOST}:{Ports.SANDBOX_UI.value}",
                     ],
+                    # Let scripts log in with username and password, so that the
+                    # sandbox can be populated and tested without a browser (e.g. in
+                    # CI). The sandbox users have well-known passwords anyway.
+                    "directAccessGrantsEnabled": True,
                 },
                 "dev": {
                     "forward_ports": True,

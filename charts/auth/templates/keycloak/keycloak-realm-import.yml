@@ -179,6 +179,10 @@ spec:
     clients:
       - clientId: {{ $publicClient.name | default $globalKeycloak.publicClient | default "public_client" }}
         publicClient: true
+        # Logging in with username and password directly (OAuth password grant) is
+        # only meant for test environments such as the sandbox. Set it explicitly so
+        # that it is never enabled by a Keycloak default.
+        directAccessGrantsEnabled: {{ $publicClient.directAccessGrantsEnabled | default false }}
         attributes:
           oauth2.device.authorization.grant.enabled: "true"
         redirectUris:
