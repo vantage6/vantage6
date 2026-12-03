@@ -7,7 +7,7 @@ from abc import abstractmethod
 from pathlib import Path
 from typing import Self
 
-import appdirs
+import platformdirs
 import pyfiglet
 import yaml
 
@@ -304,7 +304,7 @@ class AppContext(metaclass=Singleton):
         Path
             Path to the data folder
         """
-        d = appdirs.AppDirs(APPNAME, "")
+        d = platformdirs.PlatformDirs(APPNAME, appauthor=False)
 
         if system_folders:
             return Path(d.site_data_dir) / instance_type
@@ -335,7 +335,7 @@ class AppContext(metaclass=Singleton):
             Dictionary with Paths to the folders of the log, data and config
             files.
         """
-        d = appdirs.AppDirs(APPNAME, "")
+        d = platformdirs.PlatformDirs(APPNAME, appauthor=False)
 
         if isinstance(instance_type, enum.Enum):
             instance_type = instance_type.value
