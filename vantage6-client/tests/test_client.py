@@ -31,7 +31,7 @@ class TestClient(TestCase):
     def test_authenticate_sandbox_user(self):
         client = UserClient(hq_url=HOST, auth_url=AUTH_URL)
         client.kc_openid = MagicMock()
-        client.kc_openid.token.return_value = {"refresh_token": "refresh"}
+        client.kc_openid.token.return_value = {"refresh_token": "refresh"}  # nosec B105
 
         with (
             patch.object(
@@ -64,7 +64,7 @@ class TestClient(TestCase):
     def test_authenticate_sandbox_user_no_tokens(self):
         client = UserClient(hq_url=HOST, auth_url=AUTH_URL)
         client.kc_openid = MagicMock()
-        client.kc_openid.token.return_value = {"refresh_token": "refresh"}
+        client.kc_openid.token.return_value = {"refresh_token": "refresh"}  # nosec B105
 
         with (
             patch.object(client, "_obtain_tokens_per_audience", return_value=False),
