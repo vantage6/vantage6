@@ -33,6 +33,7 @@ dependencies = [
     "sqlalchemy==2.0.37",
     "werkzeug==3.1.9",
     "requests==2.33.1",
+    "vantage6==5.1.0",
     "vantage6-common==5.1.0",
 ]
 
