@@ -2983,6 +2983,7 @@ dependencies = [
     { name = "python-keycloak" },
     { name = "requests" },
     { name = "sqlalchemy" },
+    { name = "vantage6" },
     { name = "vantage6-common" },
     { name = "werkzeug" },
 ]
@@ -3003,6 +3004,7 @@ requires-dist = [
     { name = "python-keycloak", specifier = "==5.5.0" },
     { name = "requests", specifier = "==2.33.1" },
     { name = "sqlalchemy", specifier = "==2.0.37" },
+    { name = "vantage6", editable = "vantage6" },
     { name = "vantage6-common", editable = "vantage6-common" },
     { name = "werkzeug", specifier = "==3.1.9" },
 ]
