@@ -1578,6 +1578,7 @@ class ContainerManager:
                 )
 
                 logs = self._get_logs(run_io)
+                run_io.save_logs(logs)
 
                 self.log.info(
                     "Sending results of run_id=%s and task_id=%s back to HQ",
@@ -1646,11 +1647,13 @@ class ContainerManager:
                 f"{run_io.run_id}"
             )
 
-            pod_log = self.core_api.read_namespaced_pod_log(
+            # With _preload_content=True, Kubernetes client v36 returns str(bytes)
+            response = self.core_api.read_namespaced_pod_log(
                 name=job_pod.metadata.name,
                 namespace=self.task_namespace,
-                _preload_content=True,
+                _preload_content=False,
             )
+            pod_log = response.data.decode("utf-8", errors="replace")
 
             pods_tty_logs.append(
                 f"LOGS of POD {job_pod.metadata.name} (created by job "
@@ -1873,6 +1876,7 @@ class ContainerManager:
             logs += "\n\nAlgorithm was killed by user request."
         elif initiator == KillInitiator.NODE_SHUTDOWN:
             logs += "\n\nAlgorithm was killed because the node was shut down."
+        run_io.save_logs(logs)
         self.num_active_tasks -= 1
         delete_run_related_pods(
             run_id=run_io.run_id,
