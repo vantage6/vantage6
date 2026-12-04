@@ -152,3 +152,25 @@ class TestContainerToken(TestResourceBase):
             f"/api/organization/{node.organization.id}", headers=headers
         )
         self.assertEqual(result.status_code, HTTPStatus.UNAUTHORIZED)
+
+    def test_container_token_for_task_without_job_is_rejected(self):
+        node = self.create_node()
+        task = Task(
+            image="some-image",
+            collaboration=node.collaboration,
+            init_org=node.organization,
+            runs=[
+                Run(
+                    organization=node.organization,
+                    status=RunStatus.PENDING.value,
+                    action=AlgorithmStepType.CENTRAL_COMPUTE.value,
+                )
+            ],
+        )
+        task.save()
+        headers = self.login_container(node=node, task=task)
+
+        result = self.app.get(
+            f"/api/organization/{node.organization.id}", headers=headers
+        )
+        self.assertEqual(result.status_code, HTTPStatus.UNAUTHORIZED)

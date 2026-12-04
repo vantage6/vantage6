@@ -73,6 +73,20 @@ class ServicesResources(BaseServicesResources):
         self.storage_adapter = storage_adapter
 
     @staticmethod
+    def container_may_view_task(task: db.Task) -> bool:
+        """Containers may only view tasks in their own job; others are unaffected."""
+        if not g.container:
+            return True
+        return task.job_id == g.container["job_id"]
+
+    @staticmethod
+    def filter_to_container_job(q):
+        """Restrict a query that includes db.Task to the container's own job."""
+        if not g.container:
+            return q
+        return q.filter(db.Task.job_id == g.container["job_id"])
+
+    @staticmethod
     def is_user() -> bool:
         """
         Check if the current auth is a user.
@@ -297,10 +311,13 @@ def _validate_container_token():
         raise AuthenticationException(
             "Container token is no longer valid: task has finished"
         )
+    # Access is scoped to the job, so a task without one must never authenticate
+    if task.job_id is None:
+        raise AuthenticationException("Container token is not valid: task has no job")
 
     # Set the container info in the global context
     g.type = "container"
-    g.container = claims["sub"]
+    g.container = {**claims["sub"], "job_id": task.job_id}
     g.user = g.node = None
 
     log.debug(

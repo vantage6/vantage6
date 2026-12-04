@@ -164,6 +164,7 @@ class TestResources(TestResourceBase):
             image="some-image",
             collaboration=node.collaboration,
             init_org=node.organization,
+            job_id=Task.next_job_id(),
             runs=[
                 Run(
                     status=RunStatus.PENDING.value,

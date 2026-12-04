@@ -263,6 +263,7 @@ class TestResourceBase(unittest.TestCase):
                 image="some-image",
                 collaboration=collaboration,
                 init_org=organization,
+                job_id=Task.next_job_id(),
                 runs=[
                     Run(
                         organization=organization,

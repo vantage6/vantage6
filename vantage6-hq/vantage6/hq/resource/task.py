@@ -352,6 +352,7 @@ class Tasks(TaskBase):
                 return {
                     "msg": "You lack the permission to do that!"
                 }, HTTPStatus.UNAUTHORIZED
+        q = self.filter_to_container_job(q)
         # if results are included, check permissions on results
         if self.is_included("results"):
             max_scope_task = self.r.get_max_scope(P.VIEW)
@@ -644,9 +645,12 @@ class Task(TaskBase):
         schema = self._select_schema()
 
         # check permissions
-        if not self.r.allowed_for_org_in_col(
-            P.VIEW, task.init_org_id, task.collaboration_id
-        ) and not (self.r.v_own.can() and g.user and task.init_user_id == g.user.id):
+        if (
+            not self.r.allowed_for_org_in_col(
+                P.VIEW, task.init_org_id, task.collaboration_id
+            )
+            and not (self.r.v_own.can() and g.user and task.init_user_id == g.user.id)
+        ) or not self.container_may_view_task(task):
             return {
                 "msg": "You lack the permission to do that!"
             }, HTTPStatus.UNAUTHORIZED
@@ -860,6 +864,9 @@ class TaskStatusEndpoint(TaskBase):
         bool
             True if the user has permission, False otherwise.
         """
-        return self.r.allowed_for_org_in_col(
-            P.VIEW, task.init_org_id, task.collaboration_id
-        ) or (self.r.v_own.can() and g.user and task.init_user_id == g.user.id)
+        return (
+            self.r.allowed_for_org_in_col(
+                P.VIEW, task.init_org_id, task.collaboration_id
+            )
+            or (self.r.v_own.can() and g.user and task.init_user_id == g.user.id)
+        ) and self.container_may_view_task(task)

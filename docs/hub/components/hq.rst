@@ -102,7 +102,9 @@ permissions than they have themselves.
 
 Nodes and algorithm containers all have the same permissions, but for specific
 situations there are specific checks. For instance, nodes are only allowed to
-update their own results, and not those of other nodes.
+update their own results, and not those of other nodes. Similarly, algorithm
+containers can only view the tasks, runs and results of their own job (their task
+and the subtasks created within it).
 
 The following rules are defined:
 

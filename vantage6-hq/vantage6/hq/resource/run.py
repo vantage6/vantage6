@@ -244,6 +244,7 @@ class MultiRunBase(RunBase):
                 return {
                     "msg": "You lack the permission to do that!"
                 }, HTTPStatus.UNAUTHORIZED
+        q = self.filter_to_container_job(q)
 
         # query the DB and paginate
         q = q.order_by(desc(db_Run.id))
@@ -539,6 +540,10 @@ class SingleRunBase(RunBase):
         ) and not (self.r.v_own.can() and run.task.init_user_id == g.user.id):
             return {
                 "msg": "You lack the permission to do that!"
+            }, HTTPStatus.UNAUTHORIZED
+        if not self.container_may_view_task(run.task):
+            return {
+                "msg": "Containers can only view runs of their own job!"
             }, HTTPStatus.UNAUTHORIZED
         return run
 
