@@ -17,11 +17,12 @@ maintainers = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    # TODO remove httpx once 1.0.0 is released - atm this is added to prevent 1.0.dev3 is installed
-    "httpx==0.28.1",
-    "pyfiglet==1.0.4",
-    "python-keycloak==5.5.0",
-    "rich==13.5.2",
+    # TODO remove httpx once 1.0.0 is released - the upper bound prevents installing
+    # 1.0 pre-releases such as 1.0.dev3
+    "httpx>=0.28.1,<1",
+    "pyfiglet>=1.0.4,<2",
+    "python-keycloak>=5.5.0,<6",
+    "rich>=13.5.2,<14",
     "vantage6-common==5.1.0",
 ]
 
