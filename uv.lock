@@ -2953,10 +2953,10 @@ dependencies = [
 requires-dist = [
     { name = "openpyxl", specifier = ">=3.0.0" },
     { name = "pandas", specifier = ">=2.2.3" },
-    { name = "psycopg2-binary", specifier = "==2.9.10" },
+    { name = "psycopg2-binary", specifier = ">=2.9.10,<3" },
     { name = "pyarrow", specifier = ">=16.1.0" },
     { name = "pyfiglet", specifier = "==1.0.4" },
-    { name = "pyjwt", specifier = "==2.15.1" },
+    { name = "pyjwt", specifier = ">=2.15.1,<3" },
     { name = "sparqlwrapper", specifier = ">=2.0.0" },
     { name = "sqlalchemy", specifier = ">=1.4.46" },
     { name = "vantage6-common", editable = "vantage6-common" },
