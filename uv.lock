@@ -2876,18 +2876,18 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "appdirs", specifier = "==1.4.4" },
-    { name = "click", specifier = "==8.1.3" },
-    { name = "colorama", specifier = "==0.4.6" },
-    { name = "copier", specifier = "==9.18.2" },
+    { name = "click", specifier = ">=8.1.3,<9" },
+    { name = "colorama", specifier = ">=0.4.6,<0.5" },
+    { name = "copier", specifier = ">=9.18.2,<10" },
     { name = "docker", specifier = "==7.1.0" },
     { name = "ipython", specifier = "==8.10.0" },
-    { name = "jinja2", specifier = "==3.1.6" },
-    { name = "kubernetes", specifier = "==36.0.2" },
-    { name = "marshmallow", specifier = "==3.26.2" },
+    { name = "jinja2", specifier = ">=3.1.6,<4" },
+    { name = "kubernetes", specifier = ">=36.0.2,<37" },
+    { name = "marshmallow", specifier = ">=3.26.2,<4" },
     { name = "pandas", specifier = ">=2.2.3" },
-    { name = "questionary", specifier = "==2.1.1" },
-    { name = "rich", specifier = "==13.5.2" },
-    { name = "schema", specifier = "==0.7.5" },
+    { name = "questionary", specifier = ">=2.1.1,<3" },
+    { name = "rich", specifier = ">=13.5.2,<14" },
+    { name = "schema", specifier = ">=0.7.5,<0.8" },
     { name = "sqlalchemy", specifier = "==2.0.37" },
     { name = "vantage6-algorithm-tools", editable = "vantage6-algorithm-tools" },
     { name = "vantage6-client", editable = "vantage6-client" },
@@ -2942,7 +2942,6 @@ dependencies = [
     { name = "pandas" },
     { name = "psycopg2-binary" },
     { name = "pyarrow" },
-    { name = "pyfiglet" },
     { name = "pyjwt" },
     { name = "sparqlwrapper" },
     { name = "sqlalchemy" },
@@ -2953,10 +2952,9 @@ dependencies = [
 requires-dist = [
     { name = "openpyxl", specifier = ">=3.0.0" },
     { name = "pandas", specifier = ">=2.2.3" },
-    { name = "psycopg2-binary", specifier = "==2.9.10" },
+    { name = "psycopg2-binary", specifier = ">=2.9.10,<3" },
     { name = "pyarrow", specifier = ">=16.1.0" },
-    { name = "pyfiglet", specifier = "==1.0.4" },
-    { name = "pyjwt", specifier = "==2.15.1" },
+    { name = "pyjwt", specifier = ">=2.15.1,<3" },
     { name = "sparqlwrapper", specifier = ">=2.0.0" },
     { name = "sqlalchemy", specifier = ">=1.4.46" },
     { name = "vantage6-common", editable = "vantage6-common" },
@@ -3082,10 +3080,10 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "httpx", specifier = "==0.28.1" },
-    { name = "pyfiglet", specifier = "==1.0.4" },
-    { name = "python-keycloak", specifier = "==5.5.0" },
-    { name = "rich", specifier = "==13.5.2" },
+    { name = "httpx", specifier = ">=0.28.1,<1" },
+    { name = "pyfiglet", specifier = ">=1.0.4,<2" },
+    { name = "python-keycloak", specifier = ">=5.5.0,<6" },
+    { name = "rich", specifier = ">=13.5.2,<14" },
     { name = "vantage6-common", editable = "vantage6-common" },
 ]
 
@@ -3108,9 +3106,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "appdirs", specifier = "==1.4.4" },
-    { name = "click", specifier = "==8.1.3" },
-    { name = "colorama", specifier = "==0.4.6" },
-    { name = "cryptography", specifier = "==50.0.0" },
+    { name = "click", specifier = ">=8.1.3,<9" },
+    { name = "colorama", specifier = ">=0.4.6,<0.5" },
+    { name = "cryptography", specifier = ">=50.0.0" },
     { name = "docker", specifier = ">=7.1.0" },
     { name = "pyfiglet", specifier = "==1.0.4" },
     { name = "pyyaml", specifier = ">=6.0.1" },
