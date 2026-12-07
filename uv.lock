@@ -3108,9 +3108,9 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "appdirs", specifier = "==1.4.4" },
-    { name = "click", specifier = "==8.1.3" },
-    { name = "colorama", specifier = "==0.4.6" },
-    { name = "cryptography", specifier = "==50.0.0" },
+    { name = "click", specifier = ">=8.1.3,<9" },
+    { name = "colorama", specifier = ">=0.4.6,<0.5" },
+    { name = "cryptography", specifier = ">=50.0.0" },
     { name = "docker", specifier = ">=7.1.0" },
     { name = "pyfiglet", specifier = "==1.0.4" },
     { name = "pyyaml", specifier = ">=6.0.1" },
