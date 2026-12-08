@@ -17,22 +17,20 @@ RUN apt-get update -y \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 
-# Fix DB issue
-RUN pip install psycopg2-binary
-
 # copy source
 COPY . /vantage6
 
-# Install dependencies using uv
 WORKDIR /vantage6
 
-# Install local packages in editable mode globally
-RUN uv pip install --system -e vantage6-common
-RUN uv pip install --system -e vantage6-client
-RUN uv pip install --system -e vantage6-algorithm-tools
-RUN uv pip install --system -e vantage6
-RUN uv pip install --system -e vantage6-backend-common
-RUN uv pip install --system -e vantage6-algorithm-store
+# Install the exact versions from uv.lock into a virtual environment. The vantage6
+# packages are installed in editable mode, so `v6 dev` can sync source changes into
+# the container.
+ENV UV_PROJECT_ENVIRONMENT=/vantage6/.venv \
+    VIRTUAL_ENV=/vantage6/.venv \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/vantage6/.venv/bin:$PATH"
+RUN uv sync --frozen --no-dev --package vantage6-algorithm-store \
+    --package vantage6-backend-common
 
 # Overwrite uWSGI installation from the requirements.txt
 # Install uWSGI from source (for RabbitMQ)
@@ -43,7 +41,7 @@ RUN apt-get update \
 RUN CFLAGS="-I/usr/local/opt/openssl/include" \
   LDFLAGS="-L/usr/local/opt/openssl/lib" \
   UWSGI_PROFILE_OVERRIDE=ssl=true \
-  uv pip install --system --no-binary=uwsgi uwsgi
+  uv pip install --no-binary=uwsgi uwsgi
 
 RUN chmod +x /vantage6/vantage6-algorithm-store/server.sh
 
