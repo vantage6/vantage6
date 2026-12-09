@@ -14,8 +14,6 @@ from vantage6.server.model.authenticatable import Authenticatable
 from vantage6.server.model.base import DatabaseSessionManager
 from vantage6.server.model.rule import Operation, Scope
 
-ALL_NODES_ROOM = "all_nodes"
-
 
 class DefaultSocketNamespace(Namespace):
     """
@@ -170,8 +168,7 @@ class DefaultSocketNamespace(Namespace):
         node: Authenticatable
             Node that is to be added to the rooms
         """
-        # node join rooms for all nodes and rooms for their collaboration
-        session.rooms.append(ALL_NODES_ROOM)
+        # node joins the rooms for their collaboration
         session.rooms.append(f"collaboration_{node.collaboration_id}")
         session.rooms.append(
             f"collaboration_{node.collaboration_id}_organization_{node.organization_id}"
@@ -441,12 +438,7 @@ class DefaultSocketNamespace(Namespace):
         Notify a room that one of its clients is joining or leaving
 
         """
-        # share message with other users and nodes, except for all_nodes. That
-        # room must never be notified for join or leave events since it
-        # contains nodes from different collaborations that shouldn't
-        # know about each other.
-        if room != ALL_NODES_ROOM:
-            emit("message", msg, room=room)
+        emit("message", msg, room=room)
 
     def __alert_node_status(self, online: bool, node: Authenticatable) -> None:
         """

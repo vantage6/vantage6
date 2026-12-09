@@ -23,7 +23,7 @@ The socketIO connection is split into different rooms. The vantage6 server
 decides which rooms a client is allowed to join; they will only be able to read
 messages from that room.
 
-Nodes always join the room of their own collaboration, and a room of all nodes.
+Nodes always join the room of their own collaboration.
 Users only join the room of collaborations whose events they are allowed to
 view which is checked via event view rules.
 
