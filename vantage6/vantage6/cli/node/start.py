@@ -26,7 +26,7 @@ from vantage6.common.docker.addons import (
 from vantage6.cli.common.decorator import click_insert_context
 from vantage6.cli.context.node import NodeContext
 from vantage6.cli.common.utils import print_log_worker
-from vantage6.cli.node.common import create_client
+from vantage6.cli.node.common import get_server_version_as_node
 from vantage6.cli.utils import check_config_name_allowed
 from vantage6.cli import __version__
 
@@ -106,20 +106,21 @@ def cli_node_start(
         else:
             # if no custom image is specified, find the server version and use
             # the latest images from that minor version
-            client = create_client(ctx)
             major_minor = None
             try:
-                # try to get server version, skip if can't get a connection
-                version = client.util.get_server_version(attempts_on_timeout=3)[
-                    "version"
-                ]
+                # authenticate as the node to get the server version, skip if
+                # that fails
+                version = get_server_version_as_node(ctx)
+            except Exception:
+                version = None
+            if version:
                 major_minor = ".".join(version.split(".")[:2])
                 image = (
                     f"{DEFAULT_DOCKER_REGISTRY}/"
                     f"{DEFAULT_NODE_IMAGE_WO_TAG}"
                     f":{major_minor}"
                 )
-            except Exception:
+            else:
                 warning(
                     "Could not determine server version. Using default " "node image"
                 )

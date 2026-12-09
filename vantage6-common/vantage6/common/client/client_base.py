@@ -446,7 +446,7 @@ class ClientBase(BlobStorageMixin):
                 url,
             )
             self.log.info(
-                "If the server is running and reachable, %s/health should give a "
+                "If the server is running and reachable, %s/status should give a "
                 "response.",
                 self.base_path,
             )
