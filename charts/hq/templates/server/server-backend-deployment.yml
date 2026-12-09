@@ -56,7 +56,7 @@ spec:
           command:
             - curl
           args:
-{{- include "common.waitForComponentReadyArgs" (dict "url" (printf "%s%s/version" $storeUrl $storeApiPath) "label" "Store" "maxAttempts" ($waitStoreCfg.maxAttempts | default 60) "intervalSeconds" ($waitStoreCfg.intervalSeconds | default 5)) | nindent 12 }}
+{{- include "common.waitForComponentReadyArgs" (dict "url" (printf "%s%s/status" $storeUrl $storeApiPath) "label" "Store" "maxAttempts" ($waitStoreCfg.maxAttempts | default 60) "intervalSeconds" ($waitStoreCfg.intervalSeconds | default 5)) | nindent 12 }}
         {{- end }}
       {{- end }}
       {{- $hqKeycloak := default (dict) .Values.hq.keycloak }}

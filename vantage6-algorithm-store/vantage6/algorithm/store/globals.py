@@ -15,6 +15,7 @@ BACKEND_MODULE_NAME = APPNAME + "-algorithm-store"
 # file-names in the resource directory
 RESOURCES = [
     "version",
+    "status",
     "algorithm",
     "role",
     "rule",

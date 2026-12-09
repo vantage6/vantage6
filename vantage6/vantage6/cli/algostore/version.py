@@ -1,18 +1,16 @@
 import click
-import requests
 
-from vantage6.common import error, info
-from vantage6.common.globals import (
-    DEFAULT_API_PATH,
-    HTTP_LOCALHOST,
-    InstanceType,
-    Ports,
-)
+from vantage6.common import info
+from vantage6.common.globals import InstanceType
 
 from vantage6.cli import __version__
 from vantage6.cli.common.utils import extract_name_and_is_sandbox
-from vantage6.cli.common.version import get_and_select_ctx
+from vantage6.cli.common.version import (
+    get_version_from_pod,
+    select_running_helm_release,
+)
 from vantage6.cli.globals import DEFAULT_API_SERVICE_SYSTEM_FOLDERS
+from vantage6.cli.k8s_config import select_k8s_config
 
 
 @click.command()
@@ -39,7 +37,7 @@ def cli_algo_store_version(
     if is_sandbox:
         system_folders = False
 
-    ctx = get_and_select_ctx(
+    helm_release = select_running_helm_release(
         InstanceType.ALGORITHM_STORE,
         name,
         system_folders,
@@ -47,25 +45,16 @@ def cli_algo_store_version(
         namespace,
         is_sandbox,
     )
-    store_config = ctx.config.get("store", {})
-
-    if is_sandbox:
-        port = Ports.SANDBOX_ALGO_STORE.value
-    else:
-        port = store_config.get("port", Ports.DEV_ALGO_STORE.value)
-    api_path = store_config.get("api_path", DEFAULT_API_PATH)
-    if not port:
-        error("No port found in algorithm store configuration.")
-        return
-    if not api_path:
-        error("No API path found in algorithm store configuration.")
-        return
-
-    response = requests.get(f"{HTTP_LOCALHOST}:{port}{api_path}/version")
-    if response.status_code != 200:
-        error("Failed to get algorithm store version.")
-        return
-    algorithm_store_version = response.json().get("version", "")
+    algorithm_store_version = get_version_from_pod(
+        helm_release,
+        select_k8s_config(context=context, namespace=namespace),
+        label_selector=f"component=store,release={helm_release}",
+        command=[
+            "python",
+            "-c",
+            "from vantage6.algorithm.store import __version__; print(__version__)",
+        ],
+    )
 
     info("")
     info(f"Algorithm store version: {algorithm_store_version}")

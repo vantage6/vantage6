@@ -266,8 +266,8 @@ For Uluru, the following checks may be performed:
 
 - Check that ghcr.io/vantage6 has updated images, e.g. ``hq:uluru``,
   ``hq:uluru-live`` and ``node:uluru``.
-- Check if the (live) hub version is updated. Go to:
-  https://uluru.vantage6.ai/version. Check logs if it is not updated.
+- Check if the (live) hub version is updated: log in to the UI and check the HQ
+  version on the home page. Check logs if it is not updated.
 - Release any documentation or blog posts that may not yet have been released.
 - Upgrade issue status to 'Done' in any relevant issue tracker.
 - Check if nodes are online, and restart them to update to the latest version

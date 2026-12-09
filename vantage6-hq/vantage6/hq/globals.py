@@ -50,6 +50,7 @@ RESOURCES = [
     "role",
     "rule",
     "health",
+    "status",
     "event",
     "algorithm_store",
     "study",

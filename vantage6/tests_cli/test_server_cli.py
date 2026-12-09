@@ -6,7 +6,9 @@ from click.testing import CliRunner
 
 from vantage6.common.globals import APPNAME, InstanceType
 
+from vantage6.cli.algostore.version import cli_algo_store_version
 from vantage6.cli.common.attach import attach_logs
+from vantage6.cli.common.version import get_version_from_pod
 from vantage6.cli.globals import InfraComponentName
 from vantage6.cli.hq.attach import cli_hq_attach
 from vantage6.cli.hq.files import cli_hq_files
@@ -14,6 +16,7 @@ from vantage6.cli.hq.import_ import cli_hq_import
 from vantage6.cli.hq.list import cli_hq_configuration_list
 from vantage6.cli.hq.start import cli_hq_start
 from vantage6.cli.hq.stop import cli_hq_stop
+from vantage6.cli.hq.version import cli_hq_version
 from vantage6.cli.k8s_config import KubernetesConfig
 
 
@@ -93,17 +96,13 @@ class CLITestHQ(unittest.TestCase):
         self.assertEqual(result.exit_code, 0)
 
     @patch("vantage6.cli.hq.import_.UserClient")
-    @patch("vantage6.cli.hq.import_.requests.get")
     @patch("vantage6.cli.hq.import_.click.Path")
     @patch("vantage6.cli.common.decorator.get_context")
-    def test_import(self, context, click_path, requests_get, user_client):
+    def test_import(self, context, click_path, user_client):
         """Import entities without errors."""
         click_path.return_value = MagicMock()
-        requests_get.return_value = MagicMock(
-            status_code=200, json=lambda: {"version": "1.0.0"}
-        )
         user_client.return_value = MagicMock()
-        user_client.authenticate.return_value = True
+        user_client.return_value.util.get_hq_version.return_value = {"version": "1.0.0"}
 
         ctx = MagicMock()
         ctx.name = "some-name"
@@ -129,6 +128,9 @@ collaborations: []
 
         self.assertIsNone(result.exception)
         self.assertEqual(result.exit_code, 0)
+        # the version is checked with the authenticated client
+        user_client.return_value.authenticate.assert_called_once()
+        user_client.return_value.util.get_hq_version.assert_called_once()
 
         # check that the import fails when the yaml is invalid
         with patch("vantage6.cli.hq.import_.__version__", "1.0.0"):
@@ -252,3 +254,71 @@ collaborations: []
 
         # Verify that wait was called on the process
         mock_process.wait.assert_called_once()
+
+    @patch("vantage6.cli.algostore.version.get_version_from_pod")
+    @patch("vantage6.cli.algostore.version.select_k8s_config")
+    @patch("vantage6.cli.hq.version.get_version_from_pod")
+    @patch("vantage6.cli.hq.version.select_k8s_config")
+    @patch("vantage6.cli.common.version.select_running_service")
+    @patch("vantage6.cli.common.version.find_running_service_names")
+    @patch("vantage6.cli.common.version.select_k8s_config")
+    def test_version_of_hub_components(
+        self,
+        _select_k8s_config,
+        find_running_service_names,
+        select_running_service,
+        _hq_k8s_config,
+        hq_version_from_pod,
+        _store_k8s_config,
+        store_version_from_pod,
+    ):
+        """HQ and store pods of a hub carry the release label of the hub"""
+        hub_release = f"{APPNAME}-sb-user-hub"
+        find_running_service_names.return_value = [hub_release]
+        select_running_service.return_value = hub_release
+        hq_version_from_pod.return_value = "5.1.2"
+        store_version_from_pod.return_value = "5.1.2"
+
+        result = CliRunner().invoke(cli_hq_version, [])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            hq_version_from_pod.call_args.kwargs["label_selector"],
+            f"component=vantage6-hq,release={hub_release}",
+        )
+
+        result = CliRunner().invoke(cli_algo_store_version, [])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            store_version_from_pod.call_args.kwargs["label_selector"],
+            f"component=store,release={hub_release}",
+        )
+
+    @patch("vantage6.cli.common.version.stream")
+    @patch("vantage6.cli.common.version.get_core_api_with_ssl_handling")
+    def test_get_version_from_pod(self, get_core_api, stream):
+        """Runs the version command in the Ready pod matching the selector"""
+        not_ready = MagicMock()
+        not_ready.metadata.name = "pod-not-ready"
+        not_ready.status.conditions = []
+        ready = MagicMock()
+        ready.metadata.name = "pod-ready"
+        ready.status.conditions = [MagicMock(type="Ready", status="True")]
+        core = get_core_api.return_value
+        core.list_namespaced_pod.return_value.items = [not_ready, ready]
+        stream.return_value = "5.1.2\n"
+
+        version = get_version_from_pod(
+            "my-release",
+            KubernetesConfig(context="my-context", namespace="my-ns"),
+            label_selector="component=store,release=my-release",
+            command=["some", "command"],
+        )
+
+        self.assertEqual(version, "5.1.2")
+        get_core_api.assert_called_once_with(context="my-context")
+        core.list_namespaced_pod.assert_called_once_with(
+            namespace="my-ns", label_selector="component=store,release=my-release"
+        )
+        args, kwargs = stream.call_args
+        self.assertEqual(args[1:], ("pod-ready", "my-ns"))
+        self.assertEqual(kwargs["command"], ["some", "command"])

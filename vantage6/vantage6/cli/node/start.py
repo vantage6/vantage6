@@ -1,7 +1,6 @@
 import sys
 
 import click
-import requests
 from kubernetes.client.exceptions import ApiException
 from urllib3.exceptions import HTTPError
 
@@ -23,7 +22,7 @@ from vantage6.cli.common.utils import create_directory_if_not_exists
 from vantage6.cli.context.node import NodeContext
 from vantage6.cli.globals import ChartName, InfraComponentName
 from vantage6.cli.k8s_config import select_k8s_config
-from vantage6.cli.node.common import create_client
+from vantage6.cli.node.common import get_hq_version_as_node
 from vantage6.cli.node.common.private_key import (
     private_key_secret_exists,
     private_key_secret_name,
@@ -74,19 +73,22 @@ def cli_node_start(
 
     # Determine image-name. First we check if the image is set in the config file.
     # If so, we use it. Otherwise, we use the same version as HQ.
+    image = None
     if custom_image := ctx.config.get("node", {}).get("image"):
         image = custom_image
     else:
         # if no custom image is specified, find HQ version and use
         # the latest images from that minor version
-        client = create_client(ctx, use_sandbox_port=ctx.is_sandbox)
         major_minor = None
         try:
-            # try to get HQ version, skip if can't get a connection
-            version = client.util.get_hq_version(attempts_on_timeout=3)["version"]
+            # authenticate as the node to get the HQ version, skip if that fails
+            version = get_hq_version_as_node(ctx, use_sandbox_port=ctx.is_sandbox)
+        except Exception:  # noqa: BLE001
+            version = None
+        if version:
             major_minor = ".".join(version.split(".")[:2])
             image = f"{DEFAULT_NODE_IMAGE_WO_TAG}:{major_minor}"
-        except (requests.RequestException, KeyError):
+        else:
             warning("Could not determine HQ version. Using default node image")
 
         if major_minor and not __version__.startswith(major_minor):
