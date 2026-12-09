@@ -3,6 +3,7 @@ import os
 from collections.abc import Callable
 from functools import wraps
 from http import HTTPStatus
+from typing import TYPE_CHECKING
 
 import requests
 from flask import Response, current_app, g, request
@@ -21,6 +22,9 @@ from vantage6.backend.common.permission import RuleNeed
 from vantage6.backend.common.services_resources import BaseServicesResources
 from vantage6.common import logger_name
 from vantage6.common.enum import AlgorithmViewPolicies, StorePolicies
+
+if TYPE_CHECKING:
+    from vantage6.algorithm.store.model.algorithm import Algorithm
 
 log = logging.getLogger(logger_name(__name__))
 
@@ -309,6 +313,41 @@ def _authorize_user(
     return None, None
 
 
+def can_view_non_approved_algorithm(algorithm: "Algorithm") -> bool:
+    """
+    Check if the user of the current request may view an algorithm that is not
+    approved. This is allowed for the algorithm's developer and reviewers, and for
+    users with permission to view algorithms.
+
+    Parameters
+    ----------
+    algorithm : Algorithm
+        The non-approved algorithm
+
+    Returns
+    -------
+    bool
+        True if the user may view the algorithm, False otherwise.
+    """
+    response, status = _authenticate_with_server(request)
+    if status != HTTPStatus.OK:
+        return False
+    try:
+        username = response.json()["username"]
+    except Exception:
+        return False
+    server = Vantage6Server.get_by_url(request.headers["Server-Url"])
+    user = User.get_by_server(username=username, v6_server_id=server.id)
+    if not user:
+        return False
+
+    if algorithm.developer_id == user.id or any(
+        review.reviewer_id == user.id for review in algorithm.reviews
+    ):
+        return True
+    return user.can("algorithm", Operation.VIEW)
+
+
 def with_authentication() -> callable:
     """
     Decorator to verify that the user is authenticated with a whitelisted
@@ -444,7 +483,7 @@ def with_permission_to_view_algorithms(allow_node: bool = False) -> callable:
             if (
                 any_user_can_view
                 or algorithm_view_policy == AlgorithmViewPolicies.WHITELISTED
-            ):
+            ) and request_approved:
                 return fn(self, *args, **kwargs)
 
             # not all authenticated users have permission: authorize user

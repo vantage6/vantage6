@@ -550,6 +550,7 @@ class TestReviewResources(TestResources):
             server.id,
             username=USERNAME,
             user_rules=[
+                Rule.get_by_("algorithm", Operation.VIEW),
                 Rule.get_by_("review", Operation.CREATE),
                 Rule.get_by_("review", Operation.DELETE),
                 Rule.get_by_("review", Operation.EDIT),
