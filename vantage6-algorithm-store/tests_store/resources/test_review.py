@@ -505,6 +505,7 @@ class TestReviewResources(TestResources):
         # register user allowed to create, delete and edit reviews
         self.register_user(
             user_rules=[
+                Rule.get_by_("algorithm", Operation.VIEW),
                 Rule.get_by_("review", Operation.CREATE),
                 Rule.get_by_("review", Operation.DELETE),
                 Rule.get_by_("review", Operation.EDIT),
