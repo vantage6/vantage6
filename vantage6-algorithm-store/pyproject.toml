@@ -30,6 +30,7 @@ dependencies = [
     "requests==2.33.1",
     "schema==0.7.5",
     "sqlalchemy==2.0.37",
+    "vantage6-backend-common==5.1.0",
     "vantage6-common==5.1.0",
     "vantage6==5.1.0",
 ]

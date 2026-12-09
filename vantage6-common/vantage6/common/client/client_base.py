@@ -5,9 +5,9 @@ import logging
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import requests
-from keycloak import KeycloakOpenID
 
 from vantage6.common.client.blob_storage import BlobStorageMixin
 from vantage6.common.encryption import DummyCryptor, RSACryptor
@@ -20,6 +20,10 @@ from vantage6.common.globals import (
     STORE_AUDIENCE_SCOPE,
     STRING_ENCODING,
 )
+
+# python-keycloak is not installed in algorithm containers, which use this module
+if TYPE_CHECKING:
+    from keycloak import KeycloakOpenID
 
 module_name = __name__.split(".")[1]
 log = logging.getLogger(module_name)
@@ -415,7 +419,7 @@ class ClientBase(BlobStorageMixin):
         """
         return
 
-    def _obtain_client_credentials_tokens(self, kc_openid: KeycloakOpenID) -> None:
+    def _obtain_client_credentials_tokens(self, kc_openid: "KeycloakOpenID") -> None:
         """
         Get a token for HQ and a token for algorithm stores with the client
         credentials of a node or service account.
