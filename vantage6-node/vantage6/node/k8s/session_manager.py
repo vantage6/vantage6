@@ -48,7 +48,10 @@ class SessionFileManager:
 
         # Folder in which algorithms can share files with other tasks in the session
         self.session_shared_folder = os.path.join(self.session_folder, "shared")
-        os.makedirs(os.path.join(self.local_session_folder, "shared"), exist_ok=True)
+        self.local_session_shared_folder = os.path.join(
+            self.local_session_folder, "shared"
+        )
+        os.makedirs(self.local_session_shared_folder, exist_ok=True)
         self.session_state_file = os.path.join(
             self.local_session_folder, self.session_state_file_name
         )

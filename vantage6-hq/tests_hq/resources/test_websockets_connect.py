@@ -3,7 +3,8 @@ from unittest.mock import MagicMock, patch
 
 import jwt
 
-from vantage6.hq.model import Collaboration, Organization
+from vantage6.hq.model import Collaboration, Organization, Rule
+from vantage6.hq.model.rule import Operation, Scope
 from vantage6.hq.websockets import DefaultSocketNamespace
 
 from .test_resource_base import TestResourceBase
@@ -59,3 +60,16 @@ class TestSocketConnectAuthentication(TestResourceBase):
         disconnect.assert_not_called()
         self.assertEqual(socket_session.auth_id, node.keycloak_id)
         self.assertEqual(socket_session.type, "node")
+
+    def test_valid_user_joins_collaboration_rooms(self):
+        org = Organization()
+        col = Collaboration(organizations=[org])
+        col.save()
+        rule = Rule.get_by_("event", Scope.COLLABORATION, Operation.RECEIVE)
+        user = self.create_user(organization=org, rules=[rule])
+
+        _, disconnect, socket_session = self._connect(identity=user.keycloak_id)
+
+        disconnect.assert_not_called()
+        self.assertEqual(socket_session.type, "user")
+        self.assertEqual(socket_session.rooms, [f"collaboration_{col.id}"])

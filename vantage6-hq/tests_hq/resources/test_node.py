@@ -317,8 +317,15 @@ class TestResources(TestResourceBase):
         org2 = Organization(name=str(uuid.uuid1()))
         org2.save()
 
-        # test non existing collaboration
+        # test non existing collaboration: without permission this should not
+        # reveal whether the collaboration exists
         headers = self.get_user_auth_header()
+        results = self.app.post(
+            "/api/node", headers=headers, json={"collaboration_id": 9999}
+        )
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        rule = Rule.get_by_("node", Scope.GLOBAL, Operation.CREATE)
+        headers = self.get_user_auth_header(rules=[rule])
         results = self.app.post(
             "/api/node", headers=headers, json={"collaboration_id": 9999}
         )
@@ -592,3 +599,90 @@ class TestResources(TestResourceBase):
             )
             self.assertNotEqual(results.status_code, HTTPStatus.OK)
             self.assertNotEqual(Node.get(target.id).name, "A")
+
+    @patch("vantage6.hq.resource.node.delete_service_account_in_keycloak")
+    @patch("vantage6.hq.resource.node.create_service_account_in_keycloak")
+    def test_node_collaboration_scope_other_collaboration_of_same_organization(
+        self, mock_create_node_in_keycloak, mock_delete_node_in_keycloak
+    ):
+        mock_create_node_in_keycloak.return_value = KeycloakServiceAccount(
+            client_id=str(uuid.uuid1()),
+            client_secret=str(uuid.uuid1()),
+            user_id=str(uuid.uuid1()),
+        )
+        mock_delete_node_in_keycloak.return_value = None
+
+        # organizations shared_org and new_org participate in both collaborations,
+        # user_org only in the user's own collaboration
+        shared_org = Organization(name=str(uuid.uuid1()))
+        new_org = Organization(name=str(uuid.uuid1()))
+        user_org = Organization(name=str(uuid.uuid1()))
+        own_col = Collaboration(
+            name=str(uuid.uuid1()), organizations=[shared_org, new_org, user_org]
+        )
+        other_col = Collaboration(
+            name=str(uuid.uuid1()), organizations=[shared_org, new_org]
+        )
+        own_node = self.create_node(organization=shared_org, collaboration=own_col)
+        other_node = self.create_node(organization=shared_org, collaboration=other_col)
+
+        rules = [
+            Rule.get_by_("node", Scope.COLLABORATION, operation)
+            for operation in (
+                Operation.VIEW,
+                Operation.CREATE,
+                Operation.EDIT,
+                Operation.DELETE,
+            )
+        ]
+        headers = self.get_user_auth_header(organization=user_org, rules=rules)
+
+        # view
+        results = self.app.get(f"/api/node/{other_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        results = self.app.get(f"/api/node/{own_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.OK)
+
+        # edit
+        name = str(uuid.uuid1())
+        results = self.app.patch(
+            f"/api/node/{other_node.id}", headers=headers, json={"name": name}
+        )
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertNotEqual(Node.get(other_node.id).name, name)
+        results = self.app.patch(
+            f"/api/node/{own_node.id}", headers=headers, json={"name": name}
+        )
+        self.assertEqual(results.status_code, HTTPStatus.OK)
+
+        # create
+        results = self.app.post(
+            "/api/node",
+            headers=headers,
+            json={"collaboration_id": other_col.id, "organization_id": new_org.id},
+        )
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertNotIn("api_key", results.json)
+        results = self.app.post(
+            "/api/node",
+            headers=headers,
+            json={"collaboration_id": own_col.id, "organization_id": new_org.id},
+        )
+        self.assertEqual(results.status_code, HTTPStatus.CREATED)
+        new_node = Node.get(results.json["id"])
+
+        # delete
+        results = self.app.delete(f"/api/node/{other_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertIsNotNone(Node.get(other_node.id))
+        results = self.app.delete(f"/api/node/{own_node.id}", headers=headers)
+        self.assertEqual(results.status_code, HTTPStatus.OK)
+
+        # cleanup
+        new_node.delete()
+        other_node.delete()
+        shared_org.delete()
+        new_org.delete()
+        user_org.delete()
+        own_col.delete()
+        other_col.delete()

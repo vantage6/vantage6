@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from vantage6.common.enum import AlgorithmStepType, TaskDatabaseType
 from vantage6.common.globals import ContainerEnvNames, NodePolicy
@@ -248,6 +248,9 @@ class TestDatabaseMountMode(unittest.TestCase):
         self.manager = ContainerManager.__new__(ContainerManager)
         self.manager.log = _get_null_logger()
         self.manager.host_data_dir = self.HOST_DATA_DIR
+        self.manager._setup_algorithm_security(
+            {"algorithm_security": {"run_as_non_root": False}}
+        )
 
     def _get_databases(self, env: dict) -> dict:
         with patch.dict(os.environ, env, clear=True):
@@ -378,6 +381,7 @@ class TestRunVolumeMounts(unittest.TestCase):
         self.manager = ContainerManager.__new__(ContainerManager)
         self.manager.log = _get_null_logger()
         self.manager.host_data_dir = "/host/tasks"
+        self.manager.run_as_non_root = False
 
         self.run_io = MagicMock()
         self.run_io.action = AlgorithmStepType.FEDERATED_COMPUTE
@@ -414,6 +418,218 @@ class TestRunVolumeMounts(unittest.TestCase):
             self.env_vars[ContainerEnvNames.SESSION_SHARED_FOLDER.value],
             self.mounts["session-shared"].mount_path,
         )
+
+
+class TestAlgorithmPodSecurity(unittest.TestCase):
+    """Algorithm pods are created with a restrictive security context."""
+
+    def _manager(self, config: dict | None = None) -> ContainerManager:
+        manager = ContainerManager.__new__(ContainerManager)
+        manager.log = _get_null_logger()
+        manager.ctx = MagicMock()
+        manager.ctx.config = config or {}
+        manager.client = MagicMock()
+        manager._policies = {}
+        manager.task_namespace = "tasks"
+        manager.task_job_labels = {"node_id": "1"}
+        manager.batch_api = MagicMock()
+        manager.core_api = MagicMock()
+        manager.num_active_tasks = 0
+        manager._setup_algorithm_security(manager.ctx.config)
+        return manager
+
+    def _run_job(self, config: dict | None = None):
+        manager = self._manager(config)
+        with (
+            patch("vantage6.node.k8s.container_manager.RunIO") as run_io_cls,
+            patch.object(manager, "is_image_allowed", return_value=True),
+            patch.object(manager, "is_running", return_value=False),
+            patch.object(
+                manager, "_create_volume_mounts", return_value=([], [], {}, {})
+            ),
+            patch.object(manager, "_ContainerManager__wait_until_pod_running"),
+            patch.object(manager, "_stream_logs"),
+        ):
+            run_io_cls.return_value.container_name = "v6-run-1"
+            manager.run(
+                run_id=1,
+                task_info={
+                    "id": 1,
+                    "init_org": {"id": 1},
+                    "method": "m",
+                    "parent": None,
+                },
+                image="algo",
+                function_arguments=b"",
+                session_id=1,
+                token="token",
+                databases_to_use=[],
+                action=AlgorithmStepType.FEDERATED_COMPUTE,
+                on_status_change=MagicMock(),
+            )
+        job = manager.batch_api.create_namespaced_job.call_args.kwargs["body"]
+        pod_spec = job.spec.template.spec
+        return pod_spec, pod_spec.containers[0]
+
+    def test_default_pod_is_hardened(self):
+        pod_spec, container = self._run_job()
+
+        self.assertFalse(pod_spec.automount_service_account_token)
+        self.assertEqual(
+            pod_spec.security_context.seccomp_profile.type, "RuntimeDefault"
+        )
+        self.assertTrue(pod_spec.security_context.run_as_non_root)
+        self.assertEqual(pod_spec.security_context.run_as_user, 10001)
+        self.assertEqual(pod_spec.security_context.run_as_group, 10001)
+        self.assertFalse(container.security_context.allow_privilege_escalation)
+        self.assertEqual(container.security_context.capabilities.drop, ["ALL"])
+        self.assertTrue(container.security_context.read_only_root_filesystem)
+        self.assertIn("tmp", [v.name for v in pod_spec.volumes])
+        self.assertIn("/tmp", [m.mount_path for m in container.volume_mounts])
+        self.assertIn(("HOME", "/tmp"), [(e.name, e.value) for e in container.env])
+        self.assertIsNone(container.resources)
+
+    def test_non_root_and_read_only_can_be_disabled(self):
+        pod_spec, container = self._run_job(
+            {
+                "algorithm_security": {
+                    "run_as_non_root": False,
+                    "read_only_root_filesystem": False,
+                }
+            }
+        )
+
+        self.assertIsNone(pod_spec.security_context.run_as_non_root)
+        self.assertIsNone(pod_spec.security_context.run_as_user)
+        self.assertFalse(container.security_context.read_only_root_filesystem)
+        self.assertNotIn("tmp", [v.name for v in pod_spec.volumes])
+        self.assertNotIn("HOME", [e.name for e in container.env])
+        # always applied
+        self.assertFalse(pod_spec.automount_service_account_token)
+        self.assertEqual(
+            pod_spec.security_context.seccomp_profile.type, "RuntimeDefault"
+        )
+        self.assertFalse(container.security_context.allow_privilege_escalation)
+        self.assertEqual(container.security_context.capabilities.drop, ["ALL"])
+
+    def test_custom_uid_and_gid(self):
+        pod_spec, _ = self._run_job({"algorithm_security": {"uid": 2000, "gid": 3000}})
+
+        self.assertEqual(pod_spec.security_context.run_as_user, 2000)
+        self.assertEqual(pod_spec.security_context.run_as_group, 3000)
+
+    def test_resources_are_applied(self):
+        resources = {"requests": {"cpu": "1"}, "limits": {"memory": "2Gi"}}
+        _, container = self._run_job({"algorithm_resources": resources})
+
+        self.assertEqual(container.resources.requests, {"cpu": "1"})
+        self.assertEqual(container.resources.limits, {"memory": "2Gi"})
+
+    def test_algorithm_env_cannot_override_home(self):
+        _, container = self._run_job({"algorithm_env": {"HOME": "/root"}})
+
+        self.assertEqual([e.value for e in container.env if e.name == "HOME"], ["/tmp"])
+
+    def test_invalid_config_raises(self):
+        for config in [
+            {"algorithm_security": {"uid": 0}},
+            {"algorithm_security": {"gid": "1000"}},
+            {"algorithm_security": {"uid": True}},
+            {"algorithm_resources": {"limit": {"cpu": "1"}}},
+            {"algorithm_resources": {"limits": "1"}},
+        ]:
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self._manager(config)
+
+    def test_test_pod_is_hardened(self):
+        manager = self._manager()
+        manager.ensure_task_namespace()
+
+        pod = manager.core_api.create_namespaced_pod.call_args.kwargs["body"]
+        self.assertFalse(pod.spec.automount_service_account_token)
+        self.assertTrue(pod.spec.security_context.run_as_non_root)
+        self.assertEqual(
+            pod.spec.containers[0].security_context.capabilities.drop, ["ALL"]
+        )
+
+    @patch("vantage6.node.k8s.container_manager.validate_algorithm_isolation")
+    def test_isolation_probe_gets_security_context(self, validate):
+        manager = self._manager()
+        manager.validate_algorithm_isolation()
+
+        kwargs = validate.call_args.kwargs
+        self.assertTrue(kwargs["pod_security_context"].run_as_non_root)
+        self.assertEqual(
+            kwargs["container_security_context"].capabilities.drop, ["ALL"]
+        )
+
+
+class TestGrantAlgorithmAccess(unittest.TestCase):
+    """Files the algorithm writes to are owned by the algorithm user."""
+
+    def setUp(self):
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        self.tasks_dir = Path(tmp_dir.name)
+        self.manager = ContainerManager.__new__(ContainerManager)
+        self.manager.log = _get_null_logger()
+        self.manager.host_data_dir = "/host/tasks"
+        self.manager._setup_algorithm_security({})
+
+    def _create_volume_mounts(self):
+        run_io = MagicMock()
+        run_io.action = AlgorithmStepType.FEDERATED_COMPUTE
+        run_io.create_files.return_value = ("1/input", "1/output")
+        run_io.output_file = "/app/tasks/1/output"
+        run_io.session_file_manager.session_folder = "sessions/session1"
+        run_io.session_file_manager.local_session_folder = "/app/tasks/sessions/s1"
+        run_io.session_file_manager.local_session_shared_folder = (
+            "/app/tasks/sessions/s1/shared"
+        )
+        run_io.session_file_manager.session_state_file_name = "state.parquet"
+        run_io.session_file_manager.session_shared_folder = "sessions/session1/shared"
+        with patch.object(self.manager, "_validate_dataframes"):
+            self.manager._create_volume_mounts(run_io, b"", [])
+
+    @patch("vantage6.node.k8s.container_manager.os.chown")
+    def test_output_and_session_shared_folder_chowned(self, chown):
+        self._create_volume_mounts()
+
+        chown.assert_any_call("/app/tasks/1/output", 10001, 10001)
+        chown.assert_any_call("/app/tasks/sessions/s1/shared", 10001, 10001)
+        self.assertNotIn(
+            call("/app/tasks/sessions/s1", 10001, 10001), chown.call_args_list
+        )
+
+    @patch("vantage6.node.k8s.container_manager.os.chown")
+    def test_database_copy_chowned(self, chown):
+        db = self.tasks_dir / "db.csv"
+        db.write_text("a\n1\n")
+        with patch(
+            "vantage6.node.k8s.container_manager.TASK_FILES_ROOT", str(self.tasks_dir)
+        ):
+            self.manager._copy_database_file("db", db)
+
+        chown.assert_called_once_with(
+            self.tasks_dir / "databases" / "db.csv", 10001, 10001
+        )
+
+    @patch("vantage6.node.k8s.container_manager.os.chown")
+    def test_no_chown_when_running_as_image_user(self, chown):
+        self.manager._setup_algorithm_security(
+            {"algorithm_security": {"run_as_non_root": False}}
+        )
+        self._create_volume_mounts()
+
+        chown.assert_not_called()
+
+    @patch(
+        "vantage6.node.k8s.container_manager.os.chown",
+        side_effect=PermissionError("not permitted"),
+    )
+    def test_chown_failure_is_not_fatal(self, _):
+        with self.assertLogs(self.manager.log, level="WARNING"):
+            self._create_volume_mounts()
 
 
 if __name__ == "__main__":

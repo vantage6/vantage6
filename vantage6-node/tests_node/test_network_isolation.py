@@ -70,6 +70,28 @@ class TestValidateAlgorithmIsolation:
         assert isolated is True
         assert "verified" in message
 
+    @patch("vantage6.node.k8s.network_isolation._wait_for_probe_pod")
+    def test_probe_pod_uses_security_context(self, mock_wait):
+        mock_wait.return_value = TestProbePodReachedTarget()._pod_with_exit_code(28)
+        core_api = MagicMock()
+        pod_context = k8s_client.V1PodSecurityContext(run_as_non_root=True)
+        container_context = k8s_client.V1SecurityContext(
+            allow_privilege_escalation=False
+        )
+
+        validate_algorithm_isolation(
+            core_api=core_api,
+            task_namespace="vantage6-tasks",
+            log=MagicMock(),
+            pod_security_context=pod_context,
+            container_security_context=container_context,
+        )
+
+        pod = core_api.create_namespaced_pod.call_args.kwargs["body"]
+        assert pod.spec.security_context is pod_context
+        assert pod.spec.containers[0].security_context is container_context
+        assert pod.spec.automount_service_account_token is False
+
 
 _ALGORITHM_POLICY = {NodePolicy.ALLOWED_ALGORITHMS.value: ["^some/image$"]}
 
