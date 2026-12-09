@@ -53,6 +53,7 @@ DEFAULT_REQUIRE_ALGO_IMAGE_PULL = True
 TASK_JOB_INPUT_PATH = "/app/vantage6/task/input"
 TASK_JOB_OUTPUT_PATH = "/app/vantage6/task/output"
 TASK_JOB_SESSION_FOLDER_PATH = "/app/vantage6/task/session"
+TASK_JOB_SESSION_SHARED_FOLDER_PATH = "/app/vantage6/task/session-shared"
 TASK_JOB_TMP_PATH = "/tmp"
 
 # User and group algorithm containers run as, unless configured otherwise. A high ID

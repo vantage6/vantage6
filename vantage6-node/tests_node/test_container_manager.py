@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from vantage6.common.enum import AlgorithmStepType, TaskDatabaseType
 from vantage6.common.globals import ContainerEnvNames, NodePolicy
@@ -371,6 +371,55 @@ class TestDatabaseMountMode(unittest.TestCase):
         )
 
 
+class TestRunVolumeMounts(unittest.TestCase):
+    """
+    Tests that algorithms cannot write to the session folder or their input file, but
+    can write to the session's shared folder (GHSA-6xvq-2258-j79q).
+    """
+
+    def setUp(self):
+        self.manager = ContainerManager.__new__(ContainerManager)
+        self.manager.log = _get_null_logger()
+        self.manager.host_data_dir = "/host/tasks"
+        self.manager.run_as_non_root = False
+
+        self.run_io = MagicMock()
+        self.run_io.action = AlgorithmStepType.FEDERATED_COMPUTE
+        self.run_io.run_id = 1
+        self.run_io.create_files.return_value = ("1/input", "1/output")
+        self.run_io.input_volume_name = "input"
+        self.run_io.output_volume_name = "output"
+        self.run_io.session_name = "session"
+        self.run_io.session_file_manager.session_folder = "sessions/session"
+        self.run_io.session_file_manager.session_state_file_name = "state.parquet"
+        self.run_io.session_file_manager.session_shared_folder = (
+            "sessions/session/shared"
+        )
+
+        with patch.object(self.manager, "_validate_dataframes"):
+            volumes, mounts, self.env_vars, _ = self.manager._create_volume_mounts(
+                self.run_io, b"", []
+            )
+        self.volumes = {v.name: v for v in volumes}
+        self.mounts = {m.name: m for m in mounts}
+
+    def test_session_and_input_mounted_read_only(self):
+        self.assertTrue(self.mounts["session"].read_only)
+        self.assertTrue(self.mounts["input"].read_only)
+        self.assertFalse(self.mounts["output"].read_only)
+
+    def test_shared_folder_mounted_writable(self):
+        self.assertFalse(self.mounts["session-shared"].read_only)
+        self.assertEqual(
+            self.volumes["session-shared"].host_path.path,
+            "/host/tasks/sessions/session/shared",
+        )
+        self.assertEqual(
+            self.env_vars[ContainerEnvNames.SESSION_SHARED_FOLDER.value],
+            self.mounts["session-shared"].mount_path,
+        )
+
+
 class TestAlgorithmPodSecurity(unittest.TestCase):
     """Algorithm pods are created with a restrictive security context."""
 
@@ -534,16 +583,23 @@ class TestGrantAlgorithmAccess(unittest.TestCase):
         run_io.output_file = "/app/tasks/1/output"
         run_io.session_file_manager.session_folder = "sessions/session1"
         run_io.session_file_manager.local_session_folder = "/app/tasks/sessions/s1"
+        run_io.session_file_manager.local_session_shared_folder = (
+            "/app/tasks/sessions/s1/shared"
+        )
         run_io.session_file_manager.session_state_file_name = "state.parquet"
+        run_io.session_file_manager.session_shared_folder = "sessions/session1/shared"
         with patch.object(self.manager, "_validate_dataframes"):
             self.manager._create_volume_mounts(run_io, b"", [])
 
     @patch("vantage6.node.k8s.container_manager.os.chown")
-    def test_output_and_session_folder_chowned(self, chown):
+    def test_output_and_session_shared_folder_chowned(self, chown):
         self._create_volume_mounts()
 
         chown.assert_any_call("/app/tasks/1/output", 10001, 10001)
-        chown.assert_any_call("/app/tasks/sessions/s1", 10001, 10001)
+        chown.assert_any_call("/app/tasks/sessions/s1/shared", 10001, 10001)
+        self.assertNotIn(
+            call("/app/tasks/sessions/s1", 10001, 10001), chown.call_args_list
+        )
 
     @patch("vantage6.node.k8s.container_manager.os.chown")
     def test_database_copy_chowned(self, chown):

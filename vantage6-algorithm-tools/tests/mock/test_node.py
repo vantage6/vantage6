@@ -206,6 +206,10 @@ class TestMockNodeDataframe(TestCase):
         )
         self.assertEqual(env_vars[ContainerEnvNames.FUNCTION_ACTION.value], action)
         self.assertEqual(env_vars[ContainerEnvNames.ALGORITHM_METHOD.value], method)
+        self.assertEqual(
+            env_vars[ContainerEnvNames.SESSION_SHARED_FOLDER.value],
+            f"./tmp/session/{expected_task_id}/shared",
+        )
         self.assertEqual(env_vars[ContainerEnvNames.TASK_ID.value], expected_task_id)
 
 

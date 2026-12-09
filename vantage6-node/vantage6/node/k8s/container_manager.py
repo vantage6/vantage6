@@ -57,6 +57,7 @@ from vantage6.node.globals import (
     TASK_JOB_INPUT_PATH,
     TASK_JOB_OUTPUT_PATH,
     TASK_JOB_SESSION_FOLDER_PATH,
+    TASK_JOB_SESSION_SHARED_FOLDER_PATH,
     TASK_JOB_TMP_PATH,
     TASK_START_RETRIES,
 )
@@ -1150,7 +1151,9 @@ class ContainerManager:
         # them (relative to the node's file system: task pod or host)
         input_file_path, output_file_path = run_io.create_files(function_arguments, b"")
         self._grant_algorithm_access(run_io.output_file)
-        self._grant_algorithm_access(run_io.session_file_manager.local_session_folder)
+        self._grant_algorithm_access(
+            run_io.session_file_manager.local_session_shared_folder
+        )
 
         # Create the volumes and corresponding volume mounts for the input and output
         # files.
@@ -1167,18 +1170,31 @@ class ContainerManager:
             host_path=Path(self.host_data_dir) / input_file_path,
             type_="File",
             mount_path=TASK_JOB_INPUT_PATH,
+            read_only=True,
         )
 
+        # The session folder is only written by the node, algorithms only read it
         session_volume, session_mount = self._create_run_mount(
             volume_name=run_io.session_name,
             host_path=Path(self.host_data_dir)
             / run_io.session_file_manager.session_folder,
             type_="Directory",
             mount_path=TASK_JOB_SESSION_FOLDER_PATH,
+            read_only=True,
         )
 
-        volumes.extend([output_volume, input_volume, session_volume])
-        vol_mounts.extend([output_mount, input_mount, session_mount])
+        # Algorithms can share files with other tasks in the session via this folder
+        shared_volume, shared_mount = self._create_run_mount(
+            volume_name=f"{run_io.session_name}-shared",
+            host_path=Path(self.host_data_dir)
+            / run_io.session_file_manager.session_shared_folder,
+            type_="Directory",
+            mount_path=TASK_JOB_SESSION_SHARED_FOLDER_PATH,
+            read_only=False,
+        )
+
+        volumes.extend([output_volume, input_volume, session_volume, shared_volume])
+        vol_mounts.extend([output_mount, input_mount, session_mount, shared_mount])
 
         # The environment variables are expected by the algorithm containers in order
         # to access the input and output files.
@@ -1190,6 +1206,9 @@ class ContainerManager:
             ContainerEnvNames.SESSION_FILE.value: os.path.join(
                 TASK_JOB_SESSION_FOLDER_PATH,
                 run_io.session_file_manager.session_state_file_name,
+            ),
+            ContainerEnvNames.SESSION_SHARED_FOLDER.value: (
+                TASK_JOB_SESSION_SHARED_FOLDER_PATH
             ),
         }
 
