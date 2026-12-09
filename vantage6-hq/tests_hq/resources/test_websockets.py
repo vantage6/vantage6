@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid1
 
 from vantage6.common.enum import AlgorithmStepType, RunStatus
+from vantage6.common.globals import AuthStatus
 
 from vantage6.hq.model import (
     Collaboration,
@@ -233,3 +234,80 @@ class TestSocketEventVerification(TestResourceBase):
             {"df_name": "does-not-exist", "session_id": 999999},
             self.node_a,
         )
+
+
+class TestNodeRooms(TestResourceBase):
+    def setUp(self):
+        super().setUp()
+        self.namespace = DefaultSocketNamespace(
+            "/tasks", socketio=MagicMock(), metrics=MagicMock()
+        )
+        self.org = Organization()
+        self.col = Collaboration(organizations=[self.org])
+        self.node = self.create_node(organization=self.org, collaboration=self.col)
+        self.expected_rooms = [
+            f"collaboration_{self.col.id}",
+            f"collaboration_{self.col.id}_organization_{self.org.id}",
+        ]
+
+    def _node_session(self, rooms=None):
+        return SimpleNamespace(
+            type="node",
+            auth_id=self.node.keycloak_id,
+            name=self.node.name,
+            rooms=rooms if rooms is not None else [],
+        )
+
+    def _call(self, handler: str, socket_session, *args):
+        with (
+            patch("vantage6.hq.websockets.session", socket_session),
+            patch("vantage6.hq.websockets.request", SimpleNamespace(sid="sid")),
+            patch("vantage6.hq.websockets.emit"),
+            patch("vantage6.hq.websockets.join_room"),
+            patch("vantage6.hq.websockets.leave_room"),
+        ):
+            getattr(self.namespace, handler)(*args)
+
+    def _event_rooms(self, event: str) -> list[str]:
+        return [
+            c.kwargs["room"]
+            for c in self.namespace.socketio.emit.call_args_list
+            if c.args[0] == event
+        ]
+
+    def test_node_status_only_sent_to_own_collaboration(self):
+        socket_session = self._node_session()
+        self._call("_handle_node_connection", socket_session, self.node)
+        self.assertEqual(socket_session.rooms, self.expected_rooms)
+        self.assertEqual(self._event_rooms("node-online"), self.expected_rooms)
+
+        self._call("on_disconnect", socket_session)
+        self.assertEqual(self._event_rooms("node-offline"), self.expected_rooms)
+
+    def test_ping_recovery_does_not_duplicate_rooms(self):
+        self.node.status = AuthStatus.OFFLINE.value
+        self.node.save()
+        socket_session = self._node_session(rooms=list(self.expected_rooms))
+
+        self._call("on_ping", socket_session)
+
+        self.assertEqual(socket_session.rooms, self.expected_rooms)
+        self.assertEqual(self._event_rooms("node-online"), self.expected_rooms)
+        self.assertEqual(self.node.status, AuthStatus.ONLINE.value)
+
+    def test_ping_from_user_is_ignored(self):
+        user = self.create_user(organization=self.org)
+        user.status = AuthStatus.OFFLINE.value
+        user.save()
+        socket_session = SimpleNamespace(
+            type="user", auth_id=user.keycloak_id, name=user.username, rooms=[]
+        )
+
+        self._call("on_ping", socket_session)
+
+        self.namespace.socketio.emit.assert_not_called()
+        self.assertEqual(user.status, AuthStatus.OFFLINE.value)
+
+    def test_ping_from_unidentified_client_is_ignored(self):
+        self._call("on_ping", SimpleNamespace())
+        self.namespace.socketio.emit.assert_not_called()

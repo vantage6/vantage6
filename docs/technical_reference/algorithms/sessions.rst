@@ -202,7 +202,12 @@ the dataframes and session log are stored. This log keeps track on which action 
 performed on the dataframe. You can inspect the log on the node by using the command
 ``python -c "import pyarrow.parquet as pq; print(pq.read_table('state.parquet').to_pandas())"``.
 
-The session folder can also be used to share data between different tasks that are not
-related to sessions, for example, when you need to store a secret key that is used in a
-successor computation task. In the algorithms you can use the session folder with the
-environment variable ``SESSION_FOLDER``.
+Algorithms can read the session folder through the environment variable
+``SESSION_FOLDER``, but cannot write to it: only the node writes to it.
+
+To share other data between tasks in a session, algorithms can use the folder in the
+environment variable ``SESSION_SHARED_FOLDER``. Every task in the session can read and
+modify the files in this folder, also when the session is shared with other users, so do
+not store secrets there. Secrets that algorithms need can be provided by the node
+administrator via the ``algorithm_env`` option in the node configuration (see
+:ref:`algo-env-vars`).

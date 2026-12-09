@@ -53,6 +53,13 @@ DEFAULT_REQUIRE_ALGO_IMAGE_PULL = True
 TASK_JOB_INPUT_PATH = "/app/vantage6/task/input"
 TASK_JOB_OUTPUT_PATH = "/app/vantage6/task/output"
 TASK_JOB_SESSION_FOLDER_PATH = "/app/vantage6/task/session"
+TASK_JOB_SESSION_SHARED_FOLDER_PATH = "/app/vantage6/task/session-shared"
+TASK_JOB_TMP_PATH = "/tmp"
+
+# User and group algorithm containers run as, unless configured otherwise. A high ID
+# avoids mapping onto an existing user on the host.
+DEFAULT_ALGORITHM_UID = 10001
+DEFAULT_ALGORITHM_GID = 10001
 
 # The mount location of the tasks files, databases and kube config in the node
 # container.

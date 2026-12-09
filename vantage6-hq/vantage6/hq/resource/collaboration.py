@@ -692,9 +692,7 @@ class CollaborationOrganization(ServicesResources):
           Description|\n
           |--|--|--|--|--|--|\n
           |Collaboration|Global|Edit|❌|❌|Add organization to a
-          collaboration|\n
-          |Collaboration|Collaboration|Edit|❌|❌|Add organization to a
-          collaboration that your organization is already a member of|\n\n
+          collaboration|\n\n
 
           Accessible to users.
 
@@ -704,7 +702,7 @@ class CollaborationOrganization(ServicesResources):
             schema:
               type: integer
             description: Collaboration id
-            required: tr
+            required: true
 
         requestBody:
           content:
@@ -735,8 +733,7 @@ class CollaborationOrganization(ServicesResources):
                 "msg": f"collaboration having collaboration_id={id} can not be found"
             }, HTTPStatus.NOT_FOUND
 
-        # verify permissions
-        if not self.r.can_for_col(P.EDIT, collaboration.id):
+        if not self.r.e_glo.can():
             return {
                 "msg": "You lack the permission to do that!"
             }, HTTPStatus.UNAUTHORIZED
@@ -775,9 +772,7 @@ class CollaborationOrganization(ServicesResources):
           Description|\n
           |--|--|--|--|--|--|\n
           |Collaboration|Global|Edit|❌|❌|Remove an organization from an
-          existing collaboration|\n
-          |Collaboration|Collaboration|Edit|❌|❌|Remove an organization from
-          an existing collaboration that your organization is a member of|\n\n
+          existing collaboration|\n\n
 
           Accessible to users.
 
@@ -815,6 +810,11 @@ class CollaborationOrganization(ServicesResources):
                 "msg": f"Collaboration with collaboration_id={id} can not be found"
             }, HTTPStatus.NOT_FOUND
 
+        if not self.r.e_glo.can():
+            return {
+                "msg": "You lack the permission to do that!"
+            }, HTTPStatus.UNAUTHORIZED
+
         # validate request body
         data = request.get_json(silent=True)
         try:
@@ -826,18 +826,12 @@ class CollaborationOrganization(ServicesResources):
             }, HTTPStatus.BAD_REQUEST
 
         # get organization which should be deleted
-        data = request.get_json()
         org_id = data["id"]
         organization = db.Organization.get(org_id)
         if not organization:
             return {
                 "msg": f"Organization with id={org_id} is not found"
             }, HTTPStatus.NOT_FOUND
-
-        if not self.r.can_for_col(P.EDIT, collaboration.id):
-            return {
-                "msg": "You lack the permission to do that!"
-            }, HTTPStatus.UNAUTHORIZED
 
         # delete organization and update
         collaboration.organizations.remove(organization)

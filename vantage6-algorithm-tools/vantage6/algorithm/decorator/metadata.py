@@ -7,7 +7,7 @@ from pathlib import Path
 from vantage6.common.enum import AlgorithmStepType
 from vantage6.common.globals import ContainerEnvNames
 
-from vantage6.algorithm.tools.util import get_action
+from vantage6.algorithm.tools.util import get_action, get_session_shared_folder
 
 
 @dataclass
@@ -52,9 +52,7 @@ def metadata(func: Callable) -> Callable:
             node_id=os.environ[ContainerEnvNames.NODE_ID.value],
             collaboration_id=os.environ[ContainerEnvNames.COLLABORATION_ID.value],
             organization_id=os.environ[ContainerEnvNames.ORGANIZATION_ID.value],
-            temporary_directory=Path(
-                os.environ[ContainerEnvNames.SESSION_FOLDER.value]
-            ),
+            temporary_directory=get_session_shared_folder(),
             output_file=Path(os.environ[ContainerEnvNames.OUTPUT_FILE.value]),
             input_file=Path(os.environ[ContainerEnvNames.INPUT_FILE.value]),
             token=token,

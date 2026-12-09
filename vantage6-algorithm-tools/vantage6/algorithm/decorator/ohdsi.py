@@ -1,13 +1,10 @@
-import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import wraps
 from pathlib import Path
 
-from vantage6.common.globals import ContainerEnvNames
-
-from vantage6.algorithm.tools.util import error, info
+from vantage6.algorithm.tools.util import error, get_session_shared_folder, info
 
 from vantage6.algorithm.decorator.action import data_extraction
 
@@ -172,14 +169,14 @@ def _get_ohdsi_metadata(connection_details: dict) -> OHDSIMetaData:
     >>> })
     """
     # check that all node environment variables are set
-    expected_env_vars = set("cdm_database", "cdm_schema", "results_schema", "dbms")
+    expected_env_vars = {"cdm_database", "cdm_schema", "results_schema", "dbms"}
     if not expected_env_vars.issubset(connection_details):
-        missing_env_vars = expected_env_vars - connection_details
+        missing_env_vars = expected_env_vars - set(connection_details)
         error(f"Missing connection details: {missing_env_vars}")
         error("Exiting...")
         sys.exit(1)
 
-    tmp = Path(os.environ[ContainerEnvNames.SESSION_FOLDER.value])
+    tmp = get_session_shared_folder()
     metadata = OHDSIMetaData(
         database=connection_details["cdm_database"],
         cdm_schema=connection_details["cdm_schema"],
