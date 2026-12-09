@@ -25,9 +25,8 @@ Install
 ^^^^^^^
 
 It is important to install the Python client with the same version as the
-vantage6 hub you are talking to, most importantly the API version of vantage6 HQ. Check
-your HQ version by going to
-``https://<my-v6-HQ>/version`` (e.g. ``http://localhost:30761/hq/version``) to find its version.
+vantage6 hub you are talking to, most importantly the API version of vantage6 HQ. You
+can find the HQ version on the home page of the UI after logging in.
 
 Then you can install the ``vantage6-client`` with:
 

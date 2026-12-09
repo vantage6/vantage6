@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from vantage6.common import logger_name
 
-from vantage6.hq.resource import ServicesResources
+from vantage6.hq.resource import ServicesResources, only_for
 
 module_name = logger_name(__name__)
 log = logging.getLogger(module_name)
@@ -42,6 +42,7 @@ def setup(api: Api, api_base: str, services: dict) -> None:
 # Resources / API's
 # ------------------------------------------------------------------------------
 class Health(ServicesResources):
+    @only_for(("user", "node", "container"))
     def get(self):
         """Displays the health of services
         ---
@@ -52,6 +53,8 @@ class Health(ServicesResources):
         responses:
           200:
             description: Ok
+          401:
+            description: Unauthorized
 
         security:
         - bearerAuth: []

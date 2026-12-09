@@ -378,8 +378,8 @@ class TestResources(TestResourceBase):
         self.assertEqual(results.status_code, HTTPStatus.OK)
         self.assertEqual(len(results.json), 2)
 
-        # test adding new organization to collaboration from within the
-        # collaboration
+        # adding new organization to collaboration from within the
+        # collaboration should fail with collaboration permission
         org3 = Organization()
         org3.save()
         rule = Rule.get_by_(
@@ -391,7 +391,8 @@ class TestResources(TestResourceBase):
             headers=headers,
             json={"id": org3.id},
         )
-        self.assertEqual(results.status_code, HTTPStatus.OK)
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertNotIn(org3, col.organizations)
 
         # adding new organization to collaboration from outside the
         # collaboration should fail with collaboration permission
@@ -459,15 +460,16 @@ class TestResources(TestResourceBase):
         )
         self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
 
-        # test removing organization from collaboration from within the
-        # collaboration
+        # removing organization from collaboration from within the
+        # collaboration should fail with collaboration permission
         headers = self.get_user_auth_header(organization=org, rules=[rule])
         results = self.app.delete(
             f"/api/collaboration/{col.id}/organization",
             headers=headers,
             json={"id": org2.id},
         )
-        self.assertEqual(results.status_code, HTTPStatus.OK)
+        self.assertEqual(results.status_code, HTTPStatus.UNAUTHORIZED)
+        self.assertIn(org2, col.organizations)
 
         # cleanup
         org.delete()

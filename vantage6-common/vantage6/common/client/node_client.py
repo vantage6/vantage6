@@ -19,7 +19,12 @@ class NodeClient(ClientBase):
     """Node interface to vantage6 hub."""
 
     def __init__(
-        self, node_account_name: str, api_key: str, hq_url: str, auth_url: str
+        self,
+        node_account_name: str,
+        api_key: str,
+        hq_url: str,
+        auth_url: str,
+        auth_realm: str | None = None,
     ):
         """
         Initialize the node client.
@@ -34,6 +39,8 @@ class NodeClient(ClientBase):
             The url of the HQ to connect to.
         auth_url : str
             The url of the authentication service.
+        auth_realm : str, optional
+            The Keycloak realm. Defaults to the KEYCLOAK_REALM environment variable.
         """
         super().__init__(hq_url=hq_url, auth_url=auth_url)
 
@@ -55,7 +62,8 @@ class NodeClient(ClientBase):
 
         self.kc_openid = KeycloakOpenID(
             server_url=self.auth_url,
-            realm_name=os.environ.get(RequiredNodeEnvVars.KEYCLOAK_REALM.value),
+            realm_name=auth_realm
+            or os.environ.get(RequiredNodeEnvVars.KEYCLOAK_REALM.value),
             client_id=f"{self.node_account_name}-node-client",
             client_secret_key=self.api_key,
         )

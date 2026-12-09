@@ -6,12 +6,21 @@ from unittest.mock import MagicMock, patch
 from click.testing import CliRunner
 
 from vantage6.common.encryption import RSACryptor
-from vantage6.common.globals import LOCALHOST, InstanceType, Ports
+from vantage6.common.globals import (
+    DEFAULT_NODE_IMAGE,
+    DEFAULT_NODE_IMAGE_WO_TAG,
+    LOCALHOST,
+    InstanceType,
+    Ports,
+)
 
 from vantage6.cli.globals import APPNAME, InfraComponentName
 from vantage6.cli.k8s_config import KubernetesConfig
 from vantage6.cli.node.attach import cli_node_attach
-from vantage6.cli.node.common import create_client_and_authenticate
+from vantage6.cli.node.common import (
+    create_client_and_authenticate,
+    get_hq_version_as_node,
+)
 from vantage6.cli.node.common.private_key import public_key_base64_from_pem
 from vantage6.cli.node.create_private_key import cli_node_create_private_key
 from vantage6.cli.node.files import cli_node_files
@@ -645,3 +654,87 @@ class NodeCLITest(unittest.TestCase):
 
         # should not trigger an exception
         create_client_and_authenticate(ctx)
+
+    @patch("vantage6.cli.node.common.NodeClient")
+    def test_get_hq_version_as_node(self, node_client):
+        hq_config = {"url": LOCALHOST, "port": Ports.DEV_HQ.value, "path": "/hq"}
+
+        # without API key, no login is attempted
+        ctx = MagicMock(config={"node": {"name": "n1", "hq": hq_config}})
+        self.assertIsNone(get_hq_version_as_node(ctx))
+        node_client.assert_not_called()
+
+        # with API key, log in as node and get the version
+        node_client.return_value.request.return_value = {"version": "5.1.2"}
+        ctx = MagicMock(
+            config={
+                "node": {
+                    "name": "n1",
+                    "apiKey": "secret",
+                    "keycloak": {"url": "http://auth", "realm": "my-realm"},
+                    "hq": hq_config,
+                }
+            }
+        )
+        self.assertEqual(get_hq_version_as_node(ctx), "5.1.2")
+        kwargs = node_client.call_args.kwargs
+        self.assertEqual(kwargs["node_account_name"], "n1")
+        self.assertEqual(kwargs["api_key"], "secret")
+        self.assertEqual(kwargs["auth_realm"], "my-realm")
+        # an external auth URL is used as-is
+        self.assertEqual(kwargs["auth_url"], "http://auth")
+        node_client.return_value.obtain_new_token.assert_called_once()
+        node_client.return_value.request.assert_called_once_with(
+            "version", attempts_on_timeout=3
+        )
+
+        # a cluster-internal auth URL is translated to localhost
+        ctx.config["node"]["keycloak"]["url"] = (
+            f"http://kc.ns.svc.cluster.local:{Ports.DEV_AUTH.value}"
+        )
+        get_hq_version_as_node(ctx, use_sandbox_port=True)
+        self.assertEqual(
+            node_client.call_args.kwargs["auth_url"],
+            f"http://localhost:{Ports.SANDBOX_AUTH.value}",
+        )
+
+    @patch("vantage6.cli.node.start.get_hq_version_as_node")
+    @patch("vantage6.cli.node.start.select_k8s_config")
+    @patch("os.makedirs")
+    @patch("vantage6.cli.common.decorator.get_context")
+    @patch("vantage6.cli.node.start.helm_install")
+    def test_start_image_from_hq_version(
+        self, helm_install, context, os_makedirs, ctx_ns, get_hq_version
+    ):
+        ctx = MagicMock(
+            config={"node": {"proxyPort": 7654}},
+            config_file="/config.yaml",
+            data_dir=Path("."),
+            log_dir=Path("."),
+            helm_release_name="vantage6-test-node",
+            is_sandbox=False,
+        )
+        ctx.config_exists.return_value = True
+        ctx.name = "test-node"
+        context.return_value = ctx
+        ctx_ns.return_value = KubernetesConfig(
+            context="test-context", namespace="test-namespace"
+        )
+        runner = CliRunner()
+
+        get_hq_version.return_value = "5.1.2"
+        result = runner.invoke(cli_node_start, ["--name", "test-node"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(
+            helm_install.call_args.kwargs["custom_values"],
+            [f"node.image={DEFAULT_NODE_IMAGE_WO_TAG}:5.1"],
+        )
+
+        # falls back to the default image if HQ version cannot be determined
+        get_hq_version.side_effect = Exception("auth failed")
+        result = runner.invoke(cli_node_start, ["--name", "test-node"])
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(
+            helm_install.call_args.kwargs["custom_values"],
+            [f"node.image={DEFAULT_NODE_IMAGE}"],
+        )

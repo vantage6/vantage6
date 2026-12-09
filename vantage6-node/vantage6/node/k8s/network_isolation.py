@@ -68,6 +68,8 @@ def validate_algorithm_isolation(
     core_api: k8s_client.CoreV1Api,
     task_namespace: str,
     log: Logger,
+    pod_security_context: k8s_client.V1PodSecurityContext | None = None,
+    container_security_context: k8s_client.V1SecurityContext | None = None,
 ) -> tuple[bool, str]:
     """
     Verify that central_compute pods cannot reach the public internet.
@@ -103,8 +105,11 @@ def validate_algorithm_isolation(
                             name="probe",
                             image=ISOLATION_PROBE_IMAGE,
                             command=_build_probe_command(),
+                            security_context=container_security_context,
                         )
                     ],
+                    security_context=pod_security_context,
+                    automount_service_account_token=False,
                 ),
             ),
         )

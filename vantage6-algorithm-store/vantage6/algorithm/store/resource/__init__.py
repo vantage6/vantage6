@@ -8,8 +8,10 @@ from typing import TYPE_CHECKING
 
 from flask import g, request
 from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended.exceptions import JWTExtendedException
 from flask_mail import Mail
 from flask_restful import Api
+from jwt.exceptions import PyJWTError
 
 from vantage6.common import logger_name
 from vantage6.common.enum import AlgorithmViewPolicies, StorePolicies
@@ -22,6 +24,7 @@ from vantage6.algorithm.store.model.rule import Operation
 from vantage6.algorithm.store.model.user import User
 
 if TYPE_CHECKING:
+    from vantage6.algorithm.store.model.algorithm import Algorithm
     from vantage6.algorithm.store.permission import PermissionManager
 
 log = logging.getLogger(logger_name(__name__))
@@ -103,6 +106,36 @@ def _authorize_user(
 
     # User is authorized
     return None, None
+
+
+def can_view_non_approved_algorithm(algorithm: Algorithm) -> bool:
+    """
+    Check if the user of the current request may view an algorithm that is not
+    approved. This is allowed for the algorithm's developer and reviewers, and for
+    users with permission to view algorithms.
+
+    Parameters
+    ----------
+    algorithm : Algorithm
+        The non-approved algorithm
+
+    Returns
+    -------
+    bool
+        True if the user may view the algorithm, False otherwise.
+    """
+    try:
+        user, status = _authenticate(request)
+    except (JWTExtendedException, PyJWTError):
+        return False
+    if status != HTTPStatus.OK:
+        return False
+
+    if algorithm.developer_id == user.id or any(
+        review.reviewer_id == user.id for review in algorithm.reviews
+    ):
+        return True
+    return user.can("algorithm", Operation.VIEW)
 
 
 def _get_request_client_type() -> str | None:
