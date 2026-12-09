@@ -6,7 +6,6 @@ from urllib.parse import urlparse
 import questionary as q
 
 from vantage6.common import error, info
-from vantage6.common.context import AppContext
 from vantage6.common.globals import (
     DEFAULT_API_PATH,
     InstanceType,
@@ -20,6 +19,7 @@ from vantage6.cli.configuration_manager import (
     NodeConfigurationManager,
 )
 from vantage6.cli.context import select_context_class
+from vantage6.cli.context.base import AppContext
 from vantage6.cli.utils import merge_nested_dicts
 
 

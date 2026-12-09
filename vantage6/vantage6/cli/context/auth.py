@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from vantage6.common.context import AppContext
 from vantage6.common.globals import InstanceType
 
 from vantage6.cli import __version__
 from vantage6.cli.configuration_manager import AuthConfigurationManager
+from vantage6.cli.context.base import AppContext
 from vantage6.cli.globals import DEFAULT_API_SERVICE_SYSTEM_FOLDERS as S_FOL
 
 
