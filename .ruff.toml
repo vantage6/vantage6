@@ -6,7 +6,6 @@ extend-select = ["I"]     # Enable linting for imports
 
 [lint.isort]
 known-first-party = ["vantage6"]
-known-third-party = ["docker"]
 force-single-line = false
 combine-as-imports = true
 section-order = ["future", "standard-library", "third-party", "v6-common", "v6-client", "v6-algo-tools", "v6-cli", "v6-backend-common", "first-party", "local-folder"]
