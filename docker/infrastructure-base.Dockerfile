@@ -1,6 +1,6 @@
 FROM python:3.13-slim-bookworm
 
-LABEL version="4.15"
+LABEL version="4.16"
 LABEL maintainer="Frank Martin <f.martin@iknl.nl>"
 
 # slim bookworm does not have gcc installed

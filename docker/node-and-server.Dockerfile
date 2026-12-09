@@ -5,7 +5,7 @@
 # * ghcr.io/vantage6/infrastructure/node:x.x.x
 # * ghcr.io/vantage6/infrastructure/server:x.x.x
 #
-ARG BASE=4.15
+ARG BASE=4.16
 ARG REGISTRY=ghcr.io/vantage6/infrastructure
 FROM ${REGISTRY}/infrastructure-base:${BASE}
 

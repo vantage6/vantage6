@@ -4,7 +4,7 @@
 # -----
 # * ghcr.io/vantage6/infrastructure/algorithm-store:x.x.x
 #
-ARG BASE=4.15
+ARG BASE=4.16
 ARG REGISTRY=ghcr.io/vantage6/infrastructure
 FROM ${REGISTRY}/infrastructure-base:${BASE}
 
