@@ -1,13 +1,16 @@
 import click
-import requests
 
-from vantage6.common import error, info
+from vantage6.common import info
 from vantage6.common.globals import InstanceType
 
 from vantage6.cli import __version__
 from vantage6.cli.common.utils import extract_name_and_is_sandbox
-from vantage6.cli.common.version import get_and_select_ctx
+from vantage6.cli.common.version import (
+    get_version_from_pod,
+    select_running_helm_release,
+)
 from vantage6.cli.globals import DEFAULT_API_SERVICE_SYSTEM_FOLDERS
+from vantage6.cli.k8s_config import select_k8s_config
 
 
 @click.command()
@@ -33,24 +36,15 @@ def cli_hq_version(
     name, is_sandbox = extract_name_and_is_sandbox(name, is_sandbox)
     if is_sandbox:
         system_folders = False
-    ctx = get_and_select_ctx(
+    helm_release = select_running_helm_release(
         InstanceType.HQ, name, system_folders, context, namespace, is_sandbox
     )
-    hq_config = ctx.config.get("hq", {})
-    base_url = hq_config.get("baseUrl", "")
-    api_path = hq_config.get("apiPath", "")
-    if not base_url:
-        error("No base URL found in HQ configuration.")
-        return
-    if not api_path:
-        error("No API path found in HQ configuration.")
-        return
-
-    response = requests.get(f"{base_url}{api_path}/version")
-    if response.status_code != 200:
-        error("Failed to get HQ version.")
-        return
-    hq_version = response.json().get("version", "")
+    hq_version = get_version_from_pod(
+        helm_release,
+        select_k8s_config(context=context, namespace=namespace),
+        label_selector=f"component=vantage6-hq,release={helm_release}",
+        command=["vhq-local", "version"],
+    )
 
     info("")
     info(f"HQ version: {hq_version}")

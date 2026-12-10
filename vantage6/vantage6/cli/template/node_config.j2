@@ -367,6 +367,23 @@ node:
   #     threshold_example: 10
   {% endif %}
 
+  # Algorithm containers run as a non-root user (uid/gid 10001) with a read-only root
+  # filesystem. Only disable this if an algorithm image cannot run without it.
+  # algorithm_security:
+  #   run_as_non_root: true
+  #   read_only_root_filesystem: true
+  #   uid: 10001
+  #   gid: 10001
+
+  # CPU/memory requests and limits for algorithm containers (none by default)
+  # algorithm_resources:
+  #   requests:
+  #     cpu: "1"
+  #     memory: 2Gi
+  #   limits:
+  #     cpu: "4"
+  #     memory: 8Gi
+
   # Whitelisting settings to specify external addresses algorithms are allowed to
   # connect to. Only Kubernetes network policies are supported. See:
   #   https://kubernetes.io/docs/concepts/services-networking/network-policies

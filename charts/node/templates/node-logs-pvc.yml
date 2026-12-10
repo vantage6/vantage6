@@ -1,4 +1,3 @@
-{{- if not (lookup "v1" "PersistentVolumeClaim" "" (printf "%s-logs-pvc" .Release.Name)) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -14,8 +13,11 @@ spec:
     requests:
       storage: {{ .Values.node.logging.storageSize | default "128M" }}
   storageClassName: {{ .Values.node.logging.storageClass }}
+  {{- if eq .Values.node.logging.storageClass "local-storage" }}
+  # Bind to this release's volume: the labels below are shared by all nodes.
+  volumeName: {{ .Release.Name }}-logs-pv
+  {{- end }}
   selector:
     matchLabels:
       type: local-logs
       app: vantage6-node
-{{- end }}

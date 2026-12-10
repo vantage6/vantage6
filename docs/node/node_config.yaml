@@ -176,6 +176,24 @@ node:
   algorithm_env:
     # threshold_example: 10
 
+  # Algorithm containers run as a non-root user with a read-only root filesystem (/tmp
+  # is writable). Only disable this if an algorithm image cannot run without it.
+  # Read-write directory databases must be writable for this uid/gid.
+  algorithm_security:
+    run_as_non_root: true
+    read_only_root_filesystem: true
+    uid: 10001
+    gid: 10001
+
+  # CPU/memory requests and limits for algorithm containers (none by default)
+  algorithm_resources:
+    # requests:
+    #   cpu: "1"
+    #   memory: 2Gi
+    # limits:
+    #   cpu: "4"
+    #   memory: 8Gi
+
   # Whitelisting settings to specify external addresses algorithms are allowed to
   # connect to. Only Kubernetes network policies are supported. See:
   # https://kubernetes.io/docs/concepts/services-networking/network-policies
@@ -235,7 +253,7 @@ node:
   logging:
     # Controls the logging output level. Could be one of the following
     # levels: CRITICAL, ERROR, WARNING, INFO, DEBUG, NOTSET
-    level: DEBUG
+    level: INFO
 
     # Location to the log file
     file: node.log

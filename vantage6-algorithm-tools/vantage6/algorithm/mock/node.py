@@ -313,6 +313,9 @@ class MockNode:
             ContainerEnvNames.TASK_ID.value: task_id,
             ContainerEnvNames.SESSION_FOLDER.value: (f"./tmp/session/{task_id}"),
             ContainerEnvNames.SESSION_FILE.value: f"./tmp/session/{task_id}/session.parquet",
+            ContainerEnvNames.SESSION_SHARED_FOLDER.value: (
+                f"./tmp/session/{task_id}/shared"
+            ),
             ContainerEnvNames.INPUT_FILE.value: f"./tmp/session/{task_id}/input.parquet",
             ContainerEnvNames.OUTPUT_FILE.value: f"./tmp/session/{task_id}/output.parquet",
             ContainerEnvNames.CONTAINER_TOKEN.value: "some-jwt-token",

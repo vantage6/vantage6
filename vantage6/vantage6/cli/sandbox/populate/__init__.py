@@ -257,7 +257,7 @@ def _wait_for_hq(hq_url: str, timeout: int = 600) -> None:
     start_time = time.time()
     while (time.time() - start_time) < timeout:
         try:
-            if requests.get(f"{hq_url}/version", timeout=5).status_code == 200:
+            if requests.get(f"{hq_url}/status", timeout=5).status_code == 200:
                 info("HQ is ready.")
                 return
         except requests.exceptions.RequestException:

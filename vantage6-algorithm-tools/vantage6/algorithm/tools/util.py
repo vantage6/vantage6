@@ -2,6 +2,7 @@ import base64
 import binascii
 import os
 import sys
+from pathlib import Path
 
 from vantage6.common.enum import AlgorithmStepType
 from vantage6.common.globals import (
@@ -101,6 +102,28 @@ def get_env_var(
         return _convert_envvar_to_bool(var_name, value)
     elif as_type == "int":
         return _convert_envvar_to_int(var_name, value)
+
+
+def get_session_shared_folder() -> Path:
+    """
+    Get the folder in which algorithms can share files with other tasks in the
+    session.
+
+    Older nodes do not provide this folder; they mount the session folder writable
+    instead.
+
+    Returns
+    -------
+    Path
+        Path to the shared session folder
+    """
+    # TODO in version 7.0: remove fallback to session folder (only needed for 5.0 nodes)
+    return Path(
+        os.environ.get(
+            ContainerEnvNames.SESSION_SHARED_FOLDER.value,
+            os.environ[ContainerEnvNames.SESSION_FOLDER.value],
+        )
+    )
 
 
 def _convert_envvar_to_bool(envvar_name, envvar_value: str) -> bool:

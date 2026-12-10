@@ -91,7 +91,7 @@ def _check_algorithm_store_online(algorithm_store_url: str) -> bool:
     try:
         _, status_code = request_algo_store(
             algo_store_url=algorithm_store_url,
-            endpoint="/version",
+            endpoint="/status",
             method="get",
         )
         return status_code == HTTPStatus.OK

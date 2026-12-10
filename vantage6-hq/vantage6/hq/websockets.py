@@ -22,8 +22,6 @@ from vantage6.hq.model.dataframe_to_be_deleted_at_node import (
 )
 from vantage6.hq.model.rule import Operation, Scope
 
-ALL_NODES_ROOM = "all_nodes"
-
 
 class DefaultSocketNamespace(Namespace):
     """
@@ -216,6 +214,7 @@ class DefaultSocketNamespace(Namespace):
         emit("sync", room=request.sid)
 
         # Add node to rooms and alert other clients of that
+        session.rooms = []
         self._add_node_to_rooms(node)
         self.__alert_node_status(online=True, node=node)
 
@@ -232,8 +231,7 @@ class DefaultSocketNamespace(Namespace):
         node: Authenticatable
             Node that is to be added to the rooms
         """
-        # node join rooms for all nodes and rooms for their collaboration
-        session.rooms.append(ALL_NODES_ROOM)
+        # node joins the rooms for their collaboration
         session.rooms.append(f"collaboration_{node.collaboration_id}")
         session.rooms.append(
             f"collaboration_{node.collaboration_id}_organization_{node.organization_id}"
@@ -404,20 +402,6 @@ class DefaultSocketNamespace(Namespace):
         else:
             self.log.info(f"{msg} has a new status={status}.")
 
-        # notify nodes that there is a new task available if there are tasks dependent
-        # on this one
-        dependent_tasks = run.task.required_by
-        if status == RunStatus.COMPLETED and dependent_tasks:
-            self.log.debug(
-                f"{len(dependent_tasks)} dependent tasks ready to be executed"
-            )
-            for task in dependent_tasks:
-                emit(
-                    "new_task_update",
-                    {"id": task.id, "parent_id": task.parent_id},
-                    room=f"collaboration_{task.collaboration_id}",
-                )
-
         # emit task status change to other nodes/users in the collaboration
         emit(
             "algorithm_status_change",
@@ -488,6 +472,9 @@ class DefaultSocketNamespace(Namespace):
         A client sends a ping to HQ, which detects who sent the ping and sets them as
         online.
         """
+        if not self.__is_identified_client() or session.type != "node":
+            return
+
         auth = db.Authenticatable.get_by_keycloak_id(session.auth_id)
 
         # There is a bug https://github.com/vantage6/vantage6/issues/2386 where the node
@@ -572,12 +559,7 @@ class DefaultSocketNamespace(Namespace):
         Notify a room that one of its clients is joining or leaving
 
         """
-        # share message with other users and nodes, except for all_nodes. That
-        # room must never be notified for join or leave events since it
-        # contains nodes from different collaborations that shouldn't
-        # know about each other.
-        if room != ALL_NODES_ROOM:
-            emit("message", msg, room=room)
+        emit("message", msg, room=room)
 
     def __alert_node_status(self, online: bool, node: Authenticatable) -> None:
         """

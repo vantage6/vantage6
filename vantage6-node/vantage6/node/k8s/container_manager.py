@@ -13,6 +13,7 @@ from pathlib import Path
 
 from kubernetes import client as k8s_client, config, watch
 from kubernetes.client.rest import ApiException
+from kubernetes.watch.watch import iter_resp_lines
 from socketio import Client as SocketIO
 
 from vantage6.common import logger_name
@@ -48,6 +49,8 @@ from vantage6.cli.utils_kubernetes import replace_localhost_for_k8s
 from vantage6.node.enum import KillInitiator
 from vantage6.node.globals import (
     DATABASE_BASE_PATH,
+    DEFAULT_ALGORITHM_GID,
+    DEFAULT_ALGORITHM_UID,
     DEFAULT_PROXY_PORT,
     ENV_VARS_NOT_SETTABLE_BY_NODE,
     K8S_EVENT_STREAM_LOOP_TIMEOUT,
@@ -55,6 +58,8 @@ from vantage6.node.globals import (
     TASK_JOB_INPUT_PATH,
     TASK_JOB_OUTPUT_PATH,
     TASK_JOB_SESSION_FOLDER_PATH,
+    TASK_JOB_SESSION_SHARED_FOLDER_PATH,
+    TASK_JOB_TMP_PATH,
     TASK_START_RETRIES,
 )
 from vantage6.node.k8s.data_classes import KilledRun, Result, ToBeKilled
@@ -99,6 +104,9 @@ class ContainerManager:
 
         # Get the location where the file is stored on the host system,
         self.host_data_dir = self.ctx.config["task_dir"]
+
+        # needed before the databases are set up, as database copies are chowned
+        self._setup_algorithm_security(self.ctx.config)
 
         self.databases = self._get_database_metadata()
 
@@ -183,8 +191,11 @@ class ContainerManager:
                             k8s_client.V1Container(
                                 name="test-container",
                                 image=DEFAULT_ALPINE_IMAGE,
+                                security_context=self._container_security_context(),
                             )
-                        ]
+                        ],
+                        security_context=self._pod_security_context(),
+                        automount_service_account_token=False,
                     ),
                 ),
             )
@@ -213,6 +224,8 @@ class ContainerManager:
             core_api=self.core_api,
             task_namespace=self.task_namespace,
             log=self.log,
+            pod_security_context=self._pod_security_context(),
+            container_security_context=self._container_security_context(),
         )
 
     def _setup_policies(self, config: dict) -> dict:
@@ -230,6 +243,87 @@ class ContainerManager:
             Dictionary with the policies
         """
         return config.get("policies") or {}
+
+    def _setup_algorithm_security(self, config: dict) -> None:
+        """
+        Read the ``algorithm_security`` and ``algorithm_resources`` settings.
+
+        Raises
+        ------
+        ValueError
+            If the settings are invalid
+        """
+        security = config.get("algorithm_security") or {}
+        # TODO v7: remove the run_as_non_root and read_only_root_filesystem options
+        # (always enforce them); they only exist for backwards compatibility with
+        # algorithm images that assume root.
+        self.run_as_non_root = security.get("run_as_non_root", True)
+        self.read_only_root_filesystem = security.get("read_only_root_filesystem", True)
+        self.algorithm_uid = security.get("uid", DEFAULT_ALGORITHM_UID)
+        self.algorithm_gid = security.get("gid", DEFAULT_ALGORITHM_GID)
+        for name, value in [
+            ("uid", self.algorithm_uid),
+            ("gid", self.algorithm_gid),
+        ]:
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(
+                    f"algorithm_security.{name} must be a positive integer, got "
+                    f"'{value}'."
+                )
+
+        resources = config.get("algorithm_resources") or {}
+        if not isinstance(resources, dict) or any(
+            key not in ("requests", "limits") or not isinstance(value, dict)
+            for key, value in resources.items()
+        ):
+            raise ValueError(
+                "algorithm_resources may only contain 'requests' and 'limits' mappings."
+            )
+        self.algorithm_resources = resources
+
+        if not self.run_as_non_root:
+            self.log.warning(
+                "Algorithm containers run as the user defined in their image, which "
+                "is often root."
+            )
+
+    def _pod_security_context(self) -> k8s_client.V1PodSecurityContext:
+        """Pod security context for algorithm and other task namespace pods."""
+        non_root = {}
+        if self.run_as_non_root:
+            non_root = {
+                "run_as_non_root": True,
+                "run_as_user": self.algorithm_uid,
+                "run_as_group": self.algorithm_gid,
+            }
+        return k8s_client.V1PodSecurityContext(
+            seccomp_profile=k8s_client.V1SeccompProfile(type="RuntimeDefault"),
+            **non_root,
+        )
+
+    def _container_security_context(self) -> k8s_client.V1SecurityContext:
+        """Container security context for algorithm and other task namespace pods."""
+        return k8s_client.V1SecurityContext(
+            allow_privilege_escalation=False,
+            capabilities=k8s_client.V1Capabilities(drop=["ALL"]),
+            read_only_root_filesystem=self.read_only_root_filesystem,
+        )
+
+    def _grant_algorithm_access(self, path: Path | str) -> None:
+        """
+        Make a file or folder created by the node writable for the algorithm user.
+        """
+        if not self.run_as_non_root:
+            return
+        try:
+            os.chown(path, self.algorithm_uid, self.algorithm_gid)
+        except OSError as exc:
+            self.log.warning(
+                "Could not make '%s' writable for algorithm user %s: %s",
+                path,
+                self.algorithm_uid,
+                exc,
+            )
 
     def _get_image_pull_policy(self) -> str:
         """
@@ -397,6 +491,7 @@ class ContainerManager:
         copy_path.parent.mkdir(parents=True, exist_ok=True)
         self.log.info("Copying database '%s' to %s", label, copy_path)
         shutil.copy(db_path, copy_path)
+        self._grant_algorithm_access(copy_path)
         return str(Path(self.host_data_dir) / relative_path)
 
     def run(
@@ -534,8 +629,19 @@ class ContainerManager:
             self.client.collaboration_id
         )
 
+        # Libraries write caches/config to $HOME, which is not writable for a non-root
+        # user or with a read-only root filesystem, so point it to the writable /tmp.
+        # Not encoded, as these are read by the OS/libraries rather than vantage6.
+        unencoded_env_vars = {}
+        if self.run_as_non_root or self.read_only_root_filesystem:
+            unencoded_env_vars["HOME"] = TASK_JOB_TMP_PATH
+
         for key, value in self.ctx.config.get("algorithm_env", {}).items():
-            if key in env_vars or key.upper() in env_vars:
+            if (
+                key in env_vars
+                or key.upper() in env_vars
+                or key.upper() in unencoded_env_vars
+            ):
                 self.log.warning(
                     "[Algorithm run %s requested by org %s] Environment variable %s"
                     " is requested to be set as algorithm environment variable, but it "
@@ -556,6 +662,8 @@ class ContainerManager:
         io_env_vars = []
         env_vars = self._encode_environment_variables(env_vars)
         for key, value in env_vars.items():
+            io_env_vars.append(k8s_client.V1EnvVar(name=key, value=value))
+        for key, value in unencoded_env_vars.items():
             io_env_vars.append(k8s_client.V1EnvVar(name=key, value=value))
         try:
             self._validate_environment_variables(env_vars)
@@ -586,12 +694,28 @@ class ContainerManager:
                 priv_regs, image, run_io.run_id
             )
 
+        if self.read_only_root_filesystem:
+            _volumes.append(
+                k8s_client.V1Volume(
+                    name="tmp", empty_dir=k8s_client.V1EmptyDirVolumeSource()
+                )
+            )
+            _volume_mounts.append(
+                k8s_client.V1VolumeMount(name="tmp", mount_path=TASK_JOB_TMP_PATH)
+            )
+
         container = k8s_client.V1Container(
             name=run_io.container_name,
             image=image,
             image_pull_policy=self._get_image_pull_policy(),
             tty=True,
             volume_mounts=_volume_mounts,
+            security_context=self._container_security_context(),
+            resources=(
+                k8s_client.V1ResourceRequirements(**self.algorithm_resources)
+                if self.algorithm_resources
+                else None
+            ),
             env=io_env_vars,
             env_from=(
                 [
@@ -645,6 +769,8 @@ class ContainerManager:
                         volumes=_volumes,
                         restart_policy="Never",
                         image_pull_secrets=image_pull_secrets,
+                        security_context=self._pod_security_context(),
+                        automount_service_account_token=False,
                     ),
                 ),
                 backoff_limit=TASK_START_RETRIES,
@@ -762,7 +888,7 @@ class ContainerManager:
             )
             return
 
-        w = watch.Watch()
+        response = None
         try:
             pod_list = self.core_api.list_namespaced_pod(
                 namespace=self.task_namespace,
@@ -773,11 +899,13 @@ class ContainerManager:
                 return
 
             pod = pod_list[0]
-            for log_line in w.stream(
-                func=self.core_api.read_namespaced_pod_log,
+            response = self.core_api.read_namespaced_pod_log(
                 name=pod.metadata.name,
                 namespace=self.task_namespace,
-            ):
+                follow=True,
+                _preload_content=False,
+            )
+            for log_line in iter_resp_lines(response):
                 self.socket_io.emit(
                     "algorithm_log",
                     {"run_id": run_io.run_id, "log": log_line},
@@ -786,7 +914,8 @@ class ContainerManager:
         except Exception as e:  # noqa: BLE001
             self.log.error(f"Error while streaming logs for run {run_io.run_id}: {e}")
         finally:
-            w.stop()
+            if response is not None:
+                response.release_conn()
 
     def __wait_until_pod_running(
         self,
@@ -1025,6 +1154,10 @@ class ContainerManager:
         # Create algorithm's input and output files before creating volume mounts with
         # them (relative to the node's file system: task pod or host)
         input_file_path, output_file_path = run_io.create_files(function_arguments, b"")
+        self._grant_algorithm_access(run_io.output_file)
+        self._grant_algorithm_access(
+            run_io.session_file_manager.local_session_shared_folder
+        )
 
         # Create the volumes and corresponding volume mounts for the input and output
         # files.
@@ -1041,18 +1174,31 @@ class ContainerManager:
             host_path=Path(self.host_data_dir) / input_file_path,
             type_="File",
             mount_path=TASK_JOB_INPUT_PATH,
+            read_only=True,
         )
 
+        # The session folder is only written by the node, algorithms only read it
         session_volume, session_mount = self._create_run_mount(
             volume_name=run_io.session_name,
             host_path=Path(self.host_data_dir)
             / run_io.session_file_manager.session_folder,
             type_="Directory",
             mount_path=TASK_JOB_SESSION_FOLDER_PATH,
+            read_only=True,
         )
 
-        volumes.extend([output_volume, input_volume, session_volume])
-        vol_mounts.extend([output_mount, input_mount, session_mount])
+        # Algorithms can share files with other tasks in the session via this folder
+        shared_volume, shared_mount = self._create_run_mount(
+            volume_name=f"{run_io.session_name}-shared",
+            host_path=Path(self.host_data_dir)
+            / run_io.session_file_manager.session_shared_folder,
+            type_="Directory",
+            mount_path=TASK_JOB_SESSION_SHARED_FOLDER_PATH,
+            read_only=False,
+        )
+
+        volumes.extend([output_volume, input_volume, session_volume, shared_volume])
+        vol_mounts.extend([output_mount, input_mount, session_mount, shared_mount])
 
         # The environment variables are expected by the algorithm containers in order
         # to access the input and output files.
@@ -1064,6 +1210,9 @@ class ContainerManager:
             ContainerEnvNames.SESSION_FILE.value: os.path.join(
                 TASK_JOB_SESSION_FOLDER_PATH,
                 run_io.session_file_manager.session_state_file_name,
+            ),
+            ContainerEnvNames.SESSION_SHARED_FOLDER.value: (
+                TASK_JOB_SESSION_SHARED_FOLDER_PATH
             ),
         }
 

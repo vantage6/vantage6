@@ -339,6 +339,7 @@ class TestAlgorithmResources(TestResources):
             code_url="https://github.com/test_algorithm",
             documentation_url="https://docs.test_algorithm.com",
             submission_comments="test_comments",
+            status=AlgorithmStatus.APPROVED.value,
         )
         algorithm.save()
 
@@ -356,8 +357,81 @@ class TestAlgorithmResources(TestResources):
         )
         self.assertEqual(response.json["submission_comments"], "test_comments")
 
+        # a non-approved algorithm is not found without authentication
+        algorithm.status = AlgorithmStatus.UNDER_REVIEW.value
+        algorithm.save()
+        response = self.app.get(f"/api/algorithm/{algorithm.id}")
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+
         # Cleanup
         algorithm.delete()
+        policy.delete()
+
+    @patch("vantage6.algorithm.store.resource._authenticate")
+    def test_algorithm_view_single_non_approved(self, authenticate_mock):
+        """
+        Test that /api/algorithm/<id> only returns non-approved algorithms to their
+        developer, their reviewers and users with permission to view algorithms
+        """
+        policy = Policy(
+            key=StorePolicies.ALGORITHM_VIEW, value=AlgorithmViewPolicies.PUBLIC
+        )
+        policy.save()
+        developer = self.register_user(username="developer")
+        reviewer = self.register_user(username="reviewer")
+        other_user = self.register_user(username="other_user")
+        viewer = self.register_user(
+            username="viewer", user_rules=[Rule.get_by_("algorithm", Operation.VIEW)]
+        )
+        algorithm = Algorithm(name="test_algorithm", developer_id=developer.id)
+        algorithm.save()
+        review = Review(algorithm_id=algorithm.id, reviewer_id=reviewer.id)
+        review.save()
+
+        for status in [
+            AlgorithmStatus.AWAITING_REVIEWER_ASSIGNMENT,
+            AlgorithmStatus.UNDER_REVIEW,
+            AlgorithmStatus.REJECTED,
+            AlgorithmStatus.REPLACED,
+            AlgorithmStatus.REMOVED,
+        ]:
+            algorithm.status = status.value
+            algorithm.save()
+
+            # not authenticated
+            self._mock_auth(other_user, authenticate_mock, auth=False)
+            rv = self.app.get(f"/api/algorithm/{algorithm.id}")
+            self.assertEqual(rv.status_code, HTTPStatus.NOT_FOUND)
+
+            # authenticated without permission
+            self._mock_auth(other_user, authenticate_mock, auth=True)
+            rv = self.app.get(f"/api/algorithm/{algorithm.id}")
+            self.assertEqual(rv.status_code, HTTPStatus.NOT_FOUND)
+
+            # developer, reviewer and user with view permission may view it
+            for user in [developer, reviewer, viewer]:
+                self._mock_auth(user, authenticate_mock, auth=True)
+                rv = self.app.get(f"/api/algorithm/{algorithm.id}")
+                self.assertEqual(rv.status_code, HTTPStatus.OK)
+                self.assertEqual(rv.json["name"], "test_algorithm")
+
+        # also with the policy that requires authentication, authenticated users
+        # without permission may not view it
+        policy.value = AlgorithmViewPolicies.AUTHENTICATED
+        policy.save()
+        self._mock_auth(other_user, authenticate_mock, auth=True)
+        rv = self.app.get(f"/api/algorithm/{algorithm.id}")
+        self.assertEqual(rv.status_code, HTTPStatus.NOT_FOUND)
+        self._mock_auth(viewer, authenticate_mock, auth=True)
+        rv = self.app.get(f"/api/algorithm/{algorithm.id}")
+        self.assertEqual(rv.status_code, HTTPStatus.OK)
+
+        # cleanup
+        review.delete()
+        algorithm.delete()
+        for user in [developer, reviewer, other_user, viewer]:
+            user.delete()
+        policy.delete()
 
     @patch("vantage6.algorithm.store.resource._authenticate")
     @patch(
