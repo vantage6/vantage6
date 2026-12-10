@@ -13,6 +13,7 @@ from pathlib import Path
 
 from kubernetes import client as k8s_client, config, watch
 from kubernetes.client.rest import ApiException
+from kubernetes.watch.watch import iter_resp_lines
 from socketio import Client as SocketIO
 
 from vantage6.common import logger_name
@@ -887,7 +888,7 @@ class ContainerManager:
             )
             return
 
-        w = watch.Watch()
+        response = None
         try:
             pod_list = self.core_api.list_namespaced_pod(
                 namespace=self.task_namespace,
@@ -898,11 +899,13 @@ class ContainerManager:
                 return
 
             pod = pod_list[0]
-            for log_line in w.stream(
-                func=self.core_api.read_namespaced_pod_log,
+            response = self.core_api.read_namespaced_pod_log(
                 name=pod.metadata.name,
                 namespace=self.task_namespace,
-            ):
+                follow=True,
+                _preload_content=False,
+            )
+            for log_line in iter_resp_lines(response):
                 self.socket_io.emit(
                     "algorithm_log",
                     {"run_id": run_io.run_id, "log": log_line},
@@ -911,7 +914,8 @@ class ContainerManager:
         except Exception as e:  # noqa: BLE001
             self.log.error(f"Error while streaming logs for run {run_io.run_id}: {e}")
         finally:
-            w.stop()
+            if response is not None:
+                response.release_conn()
 
     def __wait_until_pod_running(
         self,
