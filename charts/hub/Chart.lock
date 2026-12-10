@@ -1,15 +1,15 @@
 dependencies:
 - name: hq
   repository: file://../hq
-  version: 5.2.0-rc1
+  version: 5.2.0
 - name: auth
   repository: file://../auth
-  version: 5.2.0-rc1
+  version: 5.2.0
 - name: store
   repository: file://../store
-  version: 5.2.0-rc1
+  version: 5.2.0
 - name: common
   repository: file://../common
-  version: 5.2.0-rc1
+  version: 5.2.0
 digest: sha256:2433caecbff47fa46845232bac4ed27c5e9b4ed4d67f2a1d57412d2a83a52d28
-generated: "2026-12-09T12:46:30.524623+00:00"
+generated: "2026-12-10T11:02:34.575693+00:00"

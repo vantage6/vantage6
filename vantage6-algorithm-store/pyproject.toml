@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "vantage6-algorithm-store"
-version = "5.2.0rc1"
+version = "5.2.0"
 description = "Vantage6 algorithm store"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -30,9 +30,9 @@ dependencies = [
     "requests==2.33.1",
     "schema==0.7.5",
     "sqlalchemy==2.0.37",
-    "vantage6-backend-common==5.2.0rc1",
-    "vantage6-common==5.2.0rc1",
-    "vantage6==5.2.0rc1",
+    "vantage6-backend-common==5.2.0",
+    "vantage6-common==5.2.0",
+    "vantage6==5.2.0",
 ]
 
 [tool.hatch.build.targets.wheel]
