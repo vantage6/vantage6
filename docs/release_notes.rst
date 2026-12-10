@@ -1,6 +1,114 @@
 Release notes
 =============
 
+5.2.0
+-----
+
+*10 December 2026*
+
+- **Security**
+
+  - Algorithms can no longer modify the session's dataframes and state, as the session
+    folder is now mounted read-only. Algorithms can share data between the tasks of a
+    session in the new ``SESSION_SHARED_FOLDER``
+    (`GHSA-6xvq-2258-j79q
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-6xvq-2258-j79q>`_).
+  - Algorithm pods run with a restrictive security context: without a service account
+    token, without privilege escalation or capabilities, as a non-root user and with a
+    read-only root filesystem. The node's test pod and network isolation probe get the
+    same restrictions
+    (`GHSA-rvfj-vgcf-wm3m
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-rvfj-vgcf-wm3m>`_).
+  - Changing which organizations take part in a collaboration via
+    ``POST`` and ``DELETE /collaboration/<id>/organization`` now requires global
+    permission to edit collaborations. Before, a collaboration admin could add any
+    organization to their collaboration, and so extend their other permissions to it
+    (`GHSA-7qwv-qf6f-mrvv
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-7qwv-qf6f-mrvv>`_).
+  - Collaboration-scoped node permissions now only apply to nodes in the user's own
+    collaborations. Before, a collaboration admin could modify node details for
+    nodes outside their collaboration if that the node's organization was a member of
+    other collaborations that the collaboration admin was part of
+    (`GHSA-pf2g-p84r-rjrr
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-pf2g-p84r-rjrr>`_).
+  - Nodes only receive online/offline events of nodes in their own collaborations.
+    Before, every node learned the id, name and organization of the nodes in all
+    collaborations
+    (`GHSA-hvcr-m56c-4w7p
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-hvcr-m56c-4w7p>`_).
+  - ``GET /algorithm/<id>`` in the algorithm store only returns algorithms that are not
+    approved (yet) to their developer, their reviewers and users with permission to
+    view algorithms
+    (`GHSA-6c5r-p87v-6523
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-6c5r-p87v-6523>`_).
+  - The ``/version`` and ``/health`` endpoints of HQ, and ``/version`` of the algorithm
+    store, now require authentication, as they disclosed the exact version and
+    database state of an instance. The new ``/status`` endpoint reports without
+    authentication whether the service is online and can reach its database and
+    RabbitMQ
+    (`GHSA-4gf6-jch6-5mvc
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-4gf6-jch6-5mvc>`_).
+  - The node proxy no longer logs the container token and request body of requests
+    that HQ refuses, and the node chart's default log level is now ``INFO`` instead of
+    ``DEBUG``
+    (`Issue#2788 <https://github.com/vantage6/vantage6/issues/2788>`_,
+    `PR#2869 <https://github.com/vantage6/vantage6/pull/2869>`_).
+  - Update UI and Python dependencies to fix security vulnerabilities
+    (`PR#2893 <https://github.com/vantage6/vantage6/pull/2893>`_).
+
+- **Upgrade notes**
+
+  - Algorithms now run as user and group 10001 with a read-only root filesystem, and
+    can only write to ``/tmp``, the output file, the shared session folder and
+    databases with ``mount_mode: copy`` or ``rw``. Algorithm images that need root or
+    write elsewhere fail. Rebuild them, or turn this off for your node with
+    ``run_as_non_root`` and ``read_only_root_filesystem`` under ``algorithm_security``
+    in the node configuration. Directory databases mounted read-write must be writable
+    for this user and group.
+  - Algorithms that wrote to ``SESSION_FOLDER`` must use ``SESSION_SHARED_FOLDER``
+    instead, e.g. via ``get_session_shared_folder()`` from
+    ``vantage6.algorithm.tools.util``, which falls back to the session folder on 5.0
+    and 5.1 nodes. Do not store secrets there: all tasks in the session can read it.
+  - Use ``/status`` instead of ``/version`` or ``/health`` for health checks of HQ and
+    the algorithm store, e.g. in monitoring or load balancers.
+  - On OpenShift, re-run ``v6 auth install-keycloak`` to fix the namespace of the
+    Keycloak operator's ClusterRoleBinding.
+
+- **Feature**
+
+  - Set CPU and memory requests and limits for algorithm pods with
+    ``algorithm_resources`` in the node configuration.
+
+- **Change**
+
+  - Remove the outdated classic algorithm tutorial from the documentation
+    (`PR#2876 <https://github.com/vantage6/vantage6/pull/2876>`_).
+
+- **Bugfix**
+
+  - ``helm upgrade`` no longer deletes the volume claims of nodes, HQ and algorithm
+    stores. Before, new pods could not be scheduled after an upgrade. Nodes installed
+    on the same cluster also no longer bind each other's volumes
+    (`Issue#2826 <https://github.com/vantage6/vantage6/issues/2826>`_,
+    `PR#2872 <https://github.com/vantage6/vantage6/pull/2872>`_).
+  - HQ notifies nodes of dependent tasks, such as the next step in a session, when
+    their last dependency completes. Before, these tasks could stay open without any
+    node picking them up
+    (`Issue#2832 <https://github.com/vantage6/vantage6/issues/2832>`_,
+    `PR#2873 <https://github.com/vantage6/vantage6/pull/2873>`_).
+  - ``v6 auth install-keycloak`` binds the Keycloak operator's ClusterRole to the
+    namespace the operator is installed in, instead of a placeholder namespace
+    (`Issue#2782 <https://github.com/vantage6/vantage6/issues/2782>`_,
+    `PR#2868 <https://github.com/vantage6/vantage6/pull/2868>`_).
+  - Algorithms that use the decorators no longer fail with
+    ``No module named 'keycloak'`` when only ``vantage6-algorithm-tools`` is installed,
+    and the Python client can be imported without pandas. HQ, the algorithm store and
+    ``vantage6-backend-common`` now declare the vantage6 packages they import
+    (`PR#2888 <https://github.com/vantage6/vantage6/pull/2888>`_).
+  - Fix ``v6 node version``, and ``v6 node start`` when it cannot determine the HQ
+    version.
+  - The OHDSI metadata check no longer raises a ``TypeError``.
+
 5.1.0
 -----
 
@@ -419,6 +527,79 @@ more details regarding the lower-level changes required to accomplish it.*
   - Prevent issues in database initialization due to racing conditions when there
     are multiple concurrent services start at the same time
     (`PR#2510 <https://github.com/vantage6/vantage6/pull/2510>`_).
+
+4.16.0
+------
+
+*10 December 2026*
+
+- **Security**
+
+  - Changing which organizations take part in a collaboration via
+    ``POST`` and ``DELETE /collaboration/<id>/organization`` now requires global
+    permission to edit collaborations. Before, a collaboration admin could add any
+    organization to their collaboration, and so extend their other permissions to it
+    (`GHSA-7qwv-qf6f-mrvv
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-7qwv-qf6f-mrvv>`_).
+  - Collaboration-scoped node permissions now only apply to nodes in the user's own
+    collaborations. Before, a collaboration admin could view, edit, create and delete
+    nodes, and reset their API keys, in collaborations they are not part of
+    (`GHSA-pf2g-p84r-rjrr
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-pf2g-p84r-rjrr>`_).
+  - Nodes only receive online/offline events of nodes in their own collaborations.
+    Before, every node learned the id, name and organization of the nodes in all
+    collaborations
+    (`GHSA-hvcr-m56c-4w7p
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-hvcr-m56c-4w7p>`_).
+  - The algorithm store only returns algorithms that are not approved (yet) to their
+    developer, their reviewers and users with permission to view algorithms. Before,
+    ``GET /algorithm/<id>`` returned them to anyone, and with the ``whitelisted`` view
+    policy any authenticated user could list them via the review filters of
+    ``GET /algorithm``
+    (`GHSA-6c5r-p87v-6523
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-6c5r-p87v-6523>`_).
+  - The ``/version`` and ``/health`` endpoints of the server, and ``/version`` of the
+    algorithm store, now require authentication, as they disclosed the exact version
+    and database state of an instance. The new ``/status`` endpoint reports without
+    authentication whether the service is online and can reach its database
+    (`GHSA-4gf6-jch6-5mvc
+    <https://github.com/vantage6/vantage6/security/advisories/GHSA-4gf6-jch6-5mvc>`_).
+
+- **Upgrade notes**
+
+  - The server, node and algorithm store images and the algorithm base image now run
+    Python 3.13, and vantage6 is developed and tested on Python 3.13 only. Use Python
+    3.13 for the Python client and the CLI as well.
+  - Algorithm images that have already been built keep working. When you rebuild an
+    algorithm on ``algorithm-base:4.16``, use ``vantage6-algorithm-tools`` 4.16 or
+    later, and remove ``numpy<2`` pins: numpy 1.x cannot be installed on Python 3.13
+    (`PR#2870 <https://github.com/vantage6/vantage6/pull/2870>`_).
+  - Use ``/status`` instead of ``/version`` or ``/health`` for health checks of the
+    server and algorithm store, e.g. in monitoring or load balancers.
+  - Adding organizations to or removing them from a collaboration now requires global
+    permission to edit collaborations.
+
+- **Change**
+
+  - Move the server, node, algorithm store and algorithm base images from Python 3.10,
+    which has reached its end of life, to Python 3.13
+    (`PR#2772 <https://github.com/vantage6/vantage6/pull/2772>`_,
+    `PR#2870 <https://github.com/vantage6/vantage6/pull/2870>`_).
+
+- **Bugfix**
+
+  - Render enums as their value on Python 3.11 and later. Before, container names,
+    Docker labels and CLI messages were wrong, and the server could not check
+    permissions
+    (`Issue#1722 <https://github.com/vantage6/vantage6/issues/1722>`_,
+    `Issue#2512 <https://github.com/vantage6/vantage6/issues/2512>`_,
+    `PR#2772 <https://github.com/vantage6/vantage6/pull/2772>`_).
+  - Upload run data in parts that are smaller than the server's limit. Before, results
+    larger than about 768 KiB from nodes in unencrypted collaborations failed to upload
+    with a server error. Stalled uploads now also time out after 30 seconds instead of
+    holding a server worker for over an hour
+    (`Issue#2736 <https://github.com/vantage6/vantage6/issues/2736>`_,
+    `PR#2744 <https://github.com/vantage6/vantage6/pull/2744>`_).
 
 4.15.4
 ------
