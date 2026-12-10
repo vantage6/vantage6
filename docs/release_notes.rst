@@ -105,6 +105,9 @@ Release notes
     and the Python client can be imported without pandas. HQ, the algorithm store and
     ``vantage6-backend-common`` now declare the vantage6 packages they import
     (`PR#2888 <https://github.com/vantage6/vantage6/pull/2888>`_).
+  - Nodes stream algorithm logs to HQ again while a run is in progress. Before, the
+    logs only arrived when the run had finished
+    (`PR#2904 <https://github.com/vantage6/vantage6/pull/2904>`_).
   - Fix ``v6 node version``, and ``v6 node start`` when it cannot determine the HQ
     version.
   - The OHDSI metadata check no longer raises a ``TypeError``.

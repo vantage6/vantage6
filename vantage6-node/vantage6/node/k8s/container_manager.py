@@ -899,10 +899,6 @@ class ContainerManager:
                 return
 
             pod = pod_list[0]
-            # Follow the log directly instead of with watch.Watch().stream(). Watch
-            # detects from the docstring whether a method takes `follow`, which fails
-            # for this method in recent kubernetes clients (e.g. 36.0.2): it then
-            # passes `watch=True`, which read_namespaced_pod_log rejects.
             response = self.core_api.read_namespaced_pod_log(
                 name=pod.metadata.name,
                 namespace=self.task_namespace,
