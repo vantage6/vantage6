@@ -24,35 +24,64 @@ class TestContainerManagerLogSharing(unittest.TestCase):
         manager.core_api.list_namespaced_pod.return_value.items = [pod]
         return manager
 
+    @staticmethod
+    def _set_pod_log(manager: ContainerManager, chunks: list[bytes]) -> Mock:
+        """Let the pod log response stream the given chunks"""
+        response = Mock()
+        response.stream.return_value = iter(chunks)
+        manager.core_api.read_namespaced_pod_log.return_value = response
+        return response
+
     def test_log_stream_does_not_emit_when_sharing_disabled(self):
         manager = self._make_manager(False)
         run_io = Mock(run_id=42, container_name="algo-container")
-        fake_watch = Mock()
-        fake_watch.stream.return_value = ["hello from algorithm"]
+        self._set_pod_log(manager, [b"hello from algorithm\n"])
 
-        with patch(
-            "vantage6.node.k8s.container_manager.watch.Watch", return_value=fake_watch
-        ):
-            manager._ContainerManager__log_stream(run_io=run_io)
+        manager._ContainerManager__log_stream(run_io=run_io)
 
+        manager.core_api.read_namespaced_pod_log.assert_not_called()
         manager.socket_io.emit.assert_not_called()
 
     def test_log_stream_emits_when_sharing_enabled(self):
         manager = self._make_manager(True)
         run_io = Mock(run_id=42, container_name="algo-container")
-        fake_watch = Mock()
-        fake_watch.stream.return_value = ["hello from algorithm"]
+        response = self._set_pod_log(manager, [b"hello from algorithm\n"])
 
-        with patch(
-            "vantage6.node.k8s.container_manager.watch.Watch", return_value=fake_watch
-        ):
-            manager._ContainerManager__log_stream(run_io=run_io)
+        manager._ContainerManager__log_stream(run_io=run_io)
 
         manager.socket_io.emit.assert_called_once_with(
             "algorithm_log",
             {"run_id": 42, "log": "hello from algorithm"},
             namespace="/tasks",
         )
+        response.release_conn.assert_called_once()
+
+    def test_log_stream_follows_pod_log(self):
+        """The log is followed with `follow`; `watch` is rejected by this method"""
+        manager = self._make_manager(True)
+        run_io = Mock(run_id=42, container_name="algo-container")
+        self._set_pod_log(manager, [])
+
+        manager._ContainerManager__log_stream(run_io=run_io)
+
+        manager.core_api.read_namespaced_pod_log.assert_called_once_with(
+            name="pod-1",
+            namespace="test-namespace",
+            follow=True,
+            _preload_content=False,
+        )
+        manager.log.error.assert_not_called()
+
+    def test_log_stream_emits_one_event_per_line(self):
+        """Lines split over chunks are joined, and each line is emitted once"""
+        manager = self._make_manager(True)
+        run_io = Mock(run_id=42, container_name="algo-container")
+        self._set_pod_log(manager, [b"first li", b"ne\nsecond line\nthird", b"\n"])
+
+        manager._ContainerManager__log_stream(run_io=run_io)
+
+        emitted = [c.args[1]["log"] for c in manager.socket_io.emit.call_args_list]
+        self.assertEqual(emitted, ["first line", "second line", "third"])
 
 
 class TestFinishedTaskLogSharing(unittest.TestCase):
