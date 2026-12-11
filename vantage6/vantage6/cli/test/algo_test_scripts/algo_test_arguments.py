@@ -1,3 +1,10 @@
+"""
+Default tasks that the default test script of ``v6 test client-script`` runs.
+
+Databases are given by label, as in the node configuration. The test script creates a
+dataframe for each of them before it creates the task.
+"""
+
 average = {
     "collaboration": 1,
     "organizations": [1],
@@ -9,21 +16,7 @@ average = {
         "column_name": "Age",
     },
     "databases": [{"label": "olympic-athletes"}],
+    "action": "central_compute",
 }
 
-kaplan_meier = {
-    "collaboration": 1,
-    "organizations": [1],
-    "name": "test_average_task",
-    "image": "ghcr.io/vantage6/algorithm/kaplan-meier:latest",
-    "description": "",
-    "method": "kaplan_meier_central",
-    "arguments": {
-        "time_column_name": "days",
-        "censor_column_name": "censor",
-        "organizations_to_include": [1, 2, 3],
-    },
-    "databases": [{"label": "kaplan-meier-test"}],
-}
-
-args = {"average": average, "kaplan_meier": kaplan_meier}
+args = {"average": average}

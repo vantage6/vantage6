@@ -22,12 +22,14 @@ if [ "$status" -ne 0 ]; then
     exit "$status"
 fi
 
-# start HQ
+# start HQ. uWSGI allocates memory per allowed file descriptor, so cap them: some
+# container runtimes allow ~1 billion, which costs gigabytes.
 exec uwsgi \
     --py-autoreload 1 \
     --reload-mercy 1 \
     --http :7601 \
     --gevent 100 \
+    --max-fd 65536 \
     --http-websockets \
     --master \
     --callable app \

@@ -7,6 +7,7 @@ import time
 import traceback
 
 import requests
+from keycloak import KeycloakError
 
 from vantage6.common import error, info
 from vantage6.common.globals import Ports
@@ -25,6 +26,7 @@ def populate_hub_dev(
     auth_url: str,
     number_of_nodes: int,
     node_config_creation_details: NodeConfigCreationDetails,
+    admin_credentials: tuple[str, str] | None = None,
 ) -> str | None:
     """
     Populate the hub with basic fixtures.
@@ -45,6 +47,9 @@ def populate_hub_dev(
         resources.
     create_node_configs: bool
         Whether to create the node configs. Default is True.
+    admin_credentials : tuple[str, str] | None
+        Username and password of the admin. If given, log in with them instead of
+        through the browser.
 
     Returns
     -------
@@ -56,7 +61,7 @@ def populate_hub_dev(
     Exception
         If connection/authentication to the HQ fails.
     """
-    client = _initalize_client(hq_url, auth_url)
+    client = _initalize_client(hq_url, auth_url, admin_credentials)
 
     # Create new resources in the HQ and store
     # Delete existing resources in the HQ first, before creating new ones.
@@ -84,6 +89,7 @@ def populate_hub_sandbox(
     auth_url: str,
     number_of_nodes: int,
     encrypted: bool = False,
+    admin_credentials: tuple[str, str] | None = None,
 ) -> dict:
     """
     Populate sandbox hub with basic resources.
@@ -98,6 +104,9 @@ def populate_hub_sandbox(
         The number of nodes to create.
     encrypted : bool
         Whether to create an encrypted collaboration.
+    admin_credentials : tuple[str, str] | None
+        Username and password of the sandbox admin. If given, log in with them
+        instead of through the browser.
 
     Returns
     -------
@@ -109,7 +118,7 @@ def populate_hub_sandbox(
     Exception
         If connection/authentication to the HQ fails.
     """
-    client = _initalize_client(hq_url, auth_url)
+    client = _initalize_client(hq_url, auth_url, admin_credentials)
 
     try:
         delete_fixtures(client)
@@ -187,7 +196,9 @@ def _wait_for_keycloak_realm(
     )
 
 
-def _initalize_client(hq_url: str, auth_url: str) -> Client:
+def _initalize_client(
+    hq_url: str, auth_url: str, credentials: tuple[str, str] | None = None
+) -> Client:
     """
     Initialize an authenticated client to the HQ.
 
@@ -199,6 +210,10 @@ def _initalize_client(hq_url: str, auth_url: str) -> Client:
         The URL of the HQ to connect to.
     auth_url : str
         The URL of the auth service to connect to.
+    credentials : tuple[str, str] | None
+        Username and password to log in with. If not given, or if the hub does not
+        allow logging in with them (sandboxes created before this was enabled), the
+        user logs in through the browser.
 
     Returns
     -------
@@ -221,8 +236,18 @@ def _initalize_client(hq_url: str, auth_url: str) -> Client:
     for _ in range(max_attempts):
         print(".", end="", flush=True)
         try:
-            client.authenticate()
-        except (requests.RequestException, AttributeError):
+            if credentials:
+                client.authenticate_sandbox_user(*credentials)
+            else:
+                client.authenticate()
+        except KeycloakError as exc:
+            if credentials and _password_login_refused(exc):
+                # Fall back to the browser, for sandboxes created before logging in
+                # with a password was enabled
+                info("This sandbox does not allow logging in with a password.")
+                credentials = None
+                continue
+        except (requests.RequestException, AttributeError, RuntimeError):
             pass
         # authenticate() logs failures without raising, so check that it got as far as
         # retrieving the user
@@ -236,6 +261,16 @@ def _initalize_client(hq_url: str, auth_url: str) -> Client:
         "Vantage6 hub may not be online."
     )
     raise RuntimeError("Could not authenticate to the vantage6 hub")
+
+
+def _password_login_refused(exc: KeycloakError) -> bool:
+    """
+    Whether Keycloak refused a login because the client does not allow logging in
+    with a password, as opposed to an error that may be temporary.
+    """
+    return exc.response_code == 400 and b"unauthorized_client" in (
+        exc.response_body or b""
+    )
 
 
 def _wait_for_hq(hq_url: str, timeout: int = 600) -> None:

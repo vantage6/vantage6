@@ -219,6 +219,7 @@ def _initialize_sandbox(
         auth_url=f"{HTTP_LOCALHOST}:{Ports.SANDBOX_AUTH}",
         number_of_nodes=num_nodes,
         encrypted=encrypted,
+        admin_credentials=get_sandbox_admin_credentials(hub_name),
     )
 
     api_keys = [node["api_key"] for node in node_details]
@@ -274,6 +275,32 @@ def _create_node_private_keys(
         )
 
 
+def get_sandbox_admin_credentials(hub_name: str) -> tuple[str, str] | None:
+    """
+    Get the username and password of the sandbox admin from the hub config file
+
+    Parameters
+    ----------
+    hub_name : str
+        Name of the hub.
+
+    Returns
+    -------
+    tuple[str, str] | None
+        Username and password, or None if they are not in the config file.
+    """
+    hub_ctx = HubContext(
+        instance_name=hub_name,
+        system_folders=False,
+        is_sandbox=True,
+    )
+    try:
+        keycloak_config = hub_ctx.config["global"]["keycloak"]
+        return keycloak_config["adminUsername"], keycloak_config["adminPassword"]
+    except KeyError:
+        return None
+
+
 def _print_auth_credentials(hub_name: str) -> None:
     """
     Find user credentials to print, from the auth config file
@@ -283,26 +310,20 @@ def _print_auth_credentials(hub_name: str) -> None:
     hub_name : str
         Name of the hub.
     """
-    hub_ctx = HubContext(
-        instance_name=hub_name,
-        system_folders=False,
-        is_sandbox=True,
-    )
-    try:
-        keycloak_config = hub_ctx.config["global"]["keycloak"]
-        username = keycloak_config["adminUsername"]
-        password = keycloak_config["adminPassword"]
-        info("--------------------------------")
-        info("Login with the following credentials:")
-        info(
-            f"Open the browser at: {Fore.GREEN}{HTTP_LOCALHOST}:"
-            f"{Ports.SANDBOX_UI.value}{Style.RESET_ALL}"
-        )
-        info(f"Username: {Fore.GREEN}{username}{Style.RESET_ALL}")
-        info(f"Password: {Fore.GREEN}{password}{Style.RESET_ALL}")
-        info("--------------------------------")
-    except KeyError:
+    credentials = get_sandbox_admin_credentials(hub_name)
+    if credentials is None:
         warning("No user credentials found in the auth config.")
+        return
+    username, password = credentials
+    info("--------------------------------")
+    info("Login with the following credentials:")
+    info(
+        f"Open the browser at: {Fore.GREEN}{HTTP_LOCALHOST}:"
+        f"{Ports.SANDBOX_UI.value}{Style.RESET_ALL}"
+    )
+    info(f"Username: {Fore.GREEN}{username}{Style.RESET_ALL}")
+    info(f"Password: {Fore.GREEN}{password}{Style.RESET_ALL}")
+    info("--------------------------------")
 
 
 def _wait_for_hq_to_be_ready(hq_url: str) -> None:

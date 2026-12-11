@@ -21,10 +21,12 @@ if [ "$status" -ne 0 ]; then
     exit "$status"
 fi
 
-# start the algorithm store
+# start the algorithm store. uWSGI allocates memory per allowed file descriptor, so
+# cap them: some container runtimes allow ~1 billion, which costs gigabytes.
 exec uwsgi \
     --http ":${HTTP_PORT}" \
     --gevent "${GEVENT}" \
+    --max-fd 65536 \
     --http-websockets \
     --master \
     --callable app \
