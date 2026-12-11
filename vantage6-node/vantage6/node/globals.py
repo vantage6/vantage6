@@ -66,6 +66,8 @@ DEFAULT_ALGORITHM_GID = 10001
 TASK_FILES_ROOT = "/app/tasks"
 DATABASE_BASE_PATH = "/app/databases/"
 
+ALGORITHM_LOG_FILENAME = "algorithm.log"
+
 # Default proxy server port. It may be changed when starting the proxy if
 # the port is already in use
 DEFAULT_PROXY_PORT = 7654

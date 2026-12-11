@@ -17,7 +17,7 @@ from vantage6.common.client.node_client import NodeClient
 from vantage6.common.enum import AlgorithmStepType, RunStatus
 from vantage6.common.globals import APPNAME
 
-from vantage6.node.globals import TASK_FILES_ROOT
+from vantage6.node.globals import ALGORITHM_LOG_FILENAME, TASK_FILES_ROOT
 from vantage6.node.k8s.session_manager import SessionFileManager
 
 
@@ -130,6 +130,15 @@ class RunIO:
             self._create_run_io_file("input", input_),
             self._create_run_io_file("output", output_),
         )
+
+    def save_logs(self, logs: str) -> None:
+        """
+        Save the algorithm logs in the run folder.
+        """
+        try:
+            self._create_run_io_file(ALGORITHM_LOG_FILENAME, logs.encode())
+        except Exception:
+            self.log.exception("Error saving algorithm logs of run %s", self.run_id)
 
     def _create_run_io_file(self, filename: str, content: bytes) -> str:
         """
