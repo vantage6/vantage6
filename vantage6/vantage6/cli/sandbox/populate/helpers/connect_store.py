@@ -9,6 +9,7 @@ from http import HTTPStatus
 import requests
 
 from vantage6.common import error, info
+from vantage6.common.client.client_base import all_pages
 from vantage6.common.globals import Ports
 
 from vantage6.client import Client
@@ -76,7 +77,7 @@ def connect_store(client: Client, store_port: int = Ports.DEV_ALGO_STORE.value) 
         A summary of the store connection process.
     """
 
-    existing_stores = client.store.list().get("data", [])
+    existing_stores = all_pages(client.store.list).get("data", [])
     summary = "=== Store Connection Summary ===\n"
 
     # URL should be retrieved from the store, see issue:
@@ -100,8 +101,8 @@ def connect_store(client: Client, store_port: int = Ports.DEV_ALGO_STORE.value) 
         return ""
 
     # register also the other users in the local store
-    users_in_store = client.store.user.list()["data"]
-    all_users = client.user.list()["data"]
+    users_in_store = all_pages(client.store.user.list)["data"]
+    all_users = all_pages(client.user.list)["data"]
     for user in all_users:
         if user["keycloak_id"] not in [u["keycloak_id"] for u in users_in_store]:
             summary += f"Registering user {user['username']} in local store\n"

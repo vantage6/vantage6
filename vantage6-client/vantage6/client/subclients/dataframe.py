@@ -1,3 +1,4 @@
+from vantage6.common.client.client_base import all_pages
 from vantage6.common.serialization import serialize
 
 from vantage6.client import ClientBase
@@ -131,7 +132,7 @@ class DataFrameSubClient(ClientBase.SubClient):
             collaboration_id = session["collaboration"]["id"]
             params = {"collaboration": collaboration_id}
 
-        orgs = self.parent.organization.list(**params)
+        orgs = all_pages(self.parent.organization.list, **params)
         organizations = [(o["id"], o["public_key"]) for o in orgs["data"]]
 
         serialized_arguments = serialize(arguments)
@@ -220,7 +221,7 @@ class DataFrameSubClient(ClientBase.SubClient):
             )
             return
 
-        org = self.parent.organization.list(**params)
+        org = all_pages(self.parent.organization.list, **params)
         organizations = [(o["id"], o["public_key"]) for o in org["data"]]
 
         # Data will be serialized in JSON.

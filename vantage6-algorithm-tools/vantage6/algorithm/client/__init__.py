@@ -136,39 +136,11 @@ class AlgorithmClient(ClientBase):
 
         return self.result.from_task(task_id)
 
-    def _multi_page_request(self, endpoint: str, params: dict | None = None) -> dict:
-        """
-        Make multiple requests to HQ to get all pages of a list of results.
-
-        Parameters
-        ----------
-        endpoint: str
-            Endpoint to which the request should be made.
-        params: dict
-            Parameters to be passed to the request. If 'page' is present, it
-            will be ignored.
-
-        Returns
-        -------
-        dict
-            Response from HQ.
-        """
-        if params is None:
-            params = {}
-        # get first page
-        page = 1
-        response = self.request(endpoint, params={**params, "page": page})
-        data = response["data"]
-
-        # append next pages (if any)
-        links = response.get("links")
-        while links and links.get("next"):
-            page += 1
-            response = self.request(endpoint, params={**params, "page": page})
-            data += response["data"]
-            links = response.get("links")
-
-        return data
+    def _multi_page_request(
+        self, endpoint: str, params: dict | None = None
+    ) -> list[dict]:
+        """Algorithm clients expose the items without the HQ response envelope."""
+        return super()._request_all_pages(endpoint, params)["data"]
 
     class Run(ClientBase.SubClient):
         """
