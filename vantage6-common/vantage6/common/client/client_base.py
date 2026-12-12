@@ -79,6 +79,21 @@ def _log_progress(
         log.info(message)
 
 
+def all_pages(fetch: Callable[..., dict], **filters) -> dict:
+    """Collect a paginated response without changing the caller's filters."""
+    response = fetch(page=1, **filters)
+    if not (response.get("links") or {}).get("next"):
+        return response
+
+    data = list(response["data"])
+    for page in itertools.count(2):
+        batch = fetch(page=page, **filters)
+        data.extend(batch["data"])
+        if not (batch.get("links") or {}).get("next"):
+            break
+    return {**response, "data": data, "links": {**response["links"], "next": None}}
+
+
 class ClientBase(BlobStorageMixin):
     """Base class for all client implementations.
 
@@ -220,6 +235,14 @@ class ClientBase(BlobStorageMixin):
             path = base_path + "/" + endpoint
 
         return path
+
+    def _request_all_pages(self, endpoint: str, params: dict | None = None) -> dict:
+        """Fetch all pages from an endpoint, starting at page one."""
+
+        def fetch(page: int) -> dict:
+            return self.request(endpoint, params={**(params or {}), "page": page})
+
+        return all_pages(fetch)
 
     def request(
         self,

@@ -7,6 +7,8 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
+from vantage6.common.client.client_base import all_pages
+
 from vantage6.client import Client
 
 from vantage6.cli.globals import APPNAME, PACKAGE_FOLDER
@@ -45,7 +47,7 @@ def create_organizations(
         "root_org_patched": [],
     }
 
-    existing_organizations = client.organization.list()["data"]
+    existing_organizations = all_pages(client.organization.list)["data"]
     for i in range(1, number_of_nodes + 1):
         name = f"org_{i}"
         if org := next(
@@ -92,8 +94,8 @@ def create_collaborations(
     """
     creation_details = {"created": [], "existing": []}
     collab_name = "demo"
-    existing_collaborations = client.collaboration.list(
-        scope="global", name=collab_name
+    existing_collaborations = all_pages(
+        client.collaboration.list, scope="global", name=collab_name
     )["data"]
     if collab := next(iter(existing_collaborations), None):
         creation_details["existing"].append({"name": collab_name, "id": collab["id"]})
@@ -117,7 +119,7 @@ def create_users(client: Client, organizations: list[dict]) -> dict:
         The creation details.
     """
     creation_details = {"created": [], "existing": []}
-    existing_users = client.user.list()["data"]
+    existing_users = all_pages(client.user.list)["data"]
     for index, org in enumerate(organizations):
         username = f"user_{index + 1}"
         if next(
@@ -431,7 +433,7 @@ def create_fixtures(
             iter(
                 [
                     node
-                    for node in client.node.list(name=name)["data"]
+                    for node in all_pages(client.node.list, name=name)["data"]
                     if node["name"] == name
                 ]
             ),

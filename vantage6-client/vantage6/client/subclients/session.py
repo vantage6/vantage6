@@ -4,6 +4,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.tree import Tree
 
+from vantage6.common.client.client_base import all_pages
+
 from vantage6.client import ClientBase
 from vantage6.client.filter import post_filtering
 from vantage6.client.rich.table import rich_dataframe_table, rich_session_table
@@ -342,7 +344,7 @@ class SessionSubClient(ClientBase.SubClient):
         if session_id is None:
             self.parent.log.error("No session ID provided or set in the client.")
 
-        tasks = self.parent.task.list(session=session_id)["data"]
+        tasks = all_pages(self.parent.task.list, session=session_id)["data"]
         lookup = {task["id"]: self.parent.task.get(task["id"]) for task in tasks}
 
         tree = Tree(Panel("[b green]Task dependency tree[/b green]"))

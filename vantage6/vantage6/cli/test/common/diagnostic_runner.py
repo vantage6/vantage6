@@ -5,6 +5,7 @@ from rich.console import Console
 from rich.table import Table
 
 from vantage6.common import debug, info
+from vantage6.common.client.client_base import all_pages
 from vantage6.common.enum import AlgorithmStepType, TaskDatabaseType
 
 from vantage6.client import UserClient
@@ -56,18 +57,18 @@ class DiagnosticRunner:
 
         if not organizations:
             # run on all organizations in the collaboration
-            # TODO use pagination properly, instead of just getting the first
-            # 1000 organizations (which very likely is enough though)
-            orgs = self.client.organization.list(
-                collaboration=self.collaboration_id, per_page=1000
+            orgs = all_pages(
+                self.client.organization.list, collaboration=self.collaboration_id
             )
             self.organization_ids = [org["id"] for org in orgs["data"]]
         else:
             self.organization_ids = organizations
 
         if online_only:
-            nodes = self.client.node.list(
-                collaboration=self.collaboration_id, is_online=True
+            nodes = all_pages(
+                self.client.node.list,
+                collaboration=self.collaboration_id,
+                is_online=True,
             )
             debug(nodes)
             online_orgs = [node["organization"]["id"] for node in nodes["data"]]

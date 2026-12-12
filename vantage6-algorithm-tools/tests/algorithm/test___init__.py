@@ -76,6 +76,25 @@ class TestAlgorithmClient(unittest.TestCase):
         )
         mock_serialize.assert_called_once_with(arguments_data)
 
+    def test_multi_page_request_returns_flat_list(self):
+        self.client.request = MagicMock(
+            side_effect=[
+                {"data": [1], "links": {"next": "page2"}},
+                {"data": [2], "links": {"next": "page3"}},
+                {"data": [3], "links": {"next": None}},
+            ]
+        )
+        params = {"task_id": 7, "page": 5}
+        self.assertEqual(self.client._multi_page_request("run", params), [1, 2, 3])
+        self.assertEqual(params["page"], 5)
+        self.assertEqual(
+            [
+                call.kwargs["params"]["page"]
+                for call in self.client.request.call_args_list
+            ],
+            [1, 2, 3],
+        )
+
     @patch("vantage6.algorithm.client.AlgorithmClient._multi_page_request")
     def test_result_from_task(self, mock_multi_page_request):
         mock_multi_page_request.return_value = [

@@ -2313,7 +2313,7 @@ class UserClient(ClientBase):
                 params["include"] = "task"
             if task_id:
                 params["task_id"] = task_id
-            runs = self.parent.request(endpoint="run", params=params)
+            runs = self.parent._request_all_pages("run", params=params)
 
             # decrypt input arguments
             runs = self._decrypt_input_arguments(run_data=runs, is_single_run=False)
@@ -2386,7 +2386,9 @@ class UserClient(ClientBase):
             """
             self.parent.log.info("--> Attempting to decrypt results!")
 
-            results = self.parent.request("result", params={"task_id": task_id})
+            results = self.parent._request_all_pages(
+                "result", params={"task_id": task_id}
+            )
             self.parent.log.info("Received results from HQ: %s", results)
             decrypted_results = self._decrypt_result(results, is_single_result=False)
             self.parent.log.info("Successfully decrypted results")
