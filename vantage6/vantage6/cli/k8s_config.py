@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-import appdirs
+import platformdirs
 import questionary
 import yaml
 from colorama import Fore, Style
@@ -90,7 +90,7 @@ class K8SConfigManager:
         config_path : str or PathLike, optional
             Path to the configuration file.
         """
-        dirs = appdirs.AppDirs(APPNAME)
+        dirs = platformdirs.PlatformDirs(APPNAME)
         self.config_path = Path(dirs.user_config_dir) / DEFAULT_CLI_CONFIG_FILE
         self._cached_mtime: float | None = None
         self.kubernetes_config = KubernetesConfig()

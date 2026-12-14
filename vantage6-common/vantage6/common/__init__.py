@@ -8,8 +8,8 @@ import os
 import typing
 import uuid
 
-import appdirs
 import click
+import platformdirs
 from colorama import Fore, Style, init
 
 from vantage6.common.enum import StrEnumBase
@@ -268,7 +268,7 @@ def ensure_config_dir_writable(system_folders: bool = False) -> bool:
         Whether the user has write permissions to create the configuration
         file or not.
     """
-    dirs = appdirs.AppDirs()
+    dirs = platformdirs.PlatformDirs(APPNAME, appauthor=False)
     config_dir = get_config_path(dirs, system_folders=system_folders)
     w_ok = True
     if not os.path.isdir(config_dir):
@@ -289,14 +289,16 @@ def ensure_config_dir_writable(system_folders: bool = False) -> bool:
     return w_ok
 
 
-def get_config_path(dirs: appdirs.AppDirs, system_folders: bool = False) -> str:
+def get_config_path(
+    dirs: platformdirs.PlatformDirs, system_folders: bool = False
+) -> str:
     """
     Get the path to the configuration directory.
 
     Parameters
     ----------
-    dirs: appdirs.AppDirs
-        The appdirs object.
+    dirs: platformdirs.PlatformDirs
+        The platformdirs object.
     system_folders: bool
         Whether to get path to the system folders or the user folders.
 
@@ -307,7 +309,7 @@ def get_config_path(dirs: appdirs.AppDirs, system_folders: bool = False) -> str:
     """
     if system_folders:
         config_dir = dirs.site_config_dir
-        # the Appdirs package prefers to store the config in /etc/xdg, but
+        # platformdirs prefers to store the config in /etc/xdg, but
         # we chose instead to put it in /etc/vantage6. We think this is more
         # in accordance with the Unix File Hierarchy Standard for config files.
         if "xdg" in config_dir:
