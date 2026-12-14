@@ -3,13 +3,13 @@ from typing import Any
 import questionary as q
 
 from vantage6.common import info
-from vantage6.common.context import AppContext
 from vantage6.common.globals import (
     InstanceType,
 )
 
 from vantage6.cli.auth.new import generate_password
 from vantage6.cli.configuration_create import add_common_backend_config
+from vantage6.cli.context.base import AppContext
 
 
 def hq_configuration_questionaire(

@@ -3,8 +3,7 @@ from typing import Self
 
 from schema import And, Use
 
-from vantage6.common.configuration_manager import Configuration, ConfigurationManager
-
+from vantage6.cli.configuration_manager_base import Configuration, ConfigurationManager
 from vantage6.cli.globals import (
     ALGO_STORE_TEMPLATE_FILE,
     AUTH_TEMPLATE_FILE,

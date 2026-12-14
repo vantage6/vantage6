@@ -6,13 +6,13 @@ from os import PathLike
 from pathlib import Path
 
 from vantage6.common import error, info
-from vantage6.common.context import AppContext
 from vantage6.common.globals import (
     DEFAULT_HELM_CHART_OCI_PREFIX,
     InstanceType,
 )
 
 from vantage6.cli.common.utils import check_running
+from vantage6.cli.context.base import AppContext
 from vantage6.cli.globals import ChartName, CLICommandName
 from vantage6.cli.k8s_config import KubernetesConfig
 from vantage6.cli.utils import check_config_name_allowed, validate_input_cmd_args

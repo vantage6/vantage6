@@ -9,10 +9,10 @@ from vantage6.common import (
     error,
     info,
 )
-from vantage6.common.context import AppContext
 from vantage6.common.globals import InstanceType
 
 from vantage6.cli.common.utils import check_running
+from vantage6.cli.context.base import AppContext
 from vantage6.cli.globals import InfraComponentName
 from vantage6.cli.utils import remove_file
 

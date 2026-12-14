@@ -8,7 +8,6 @@ import requests
 
 from vantage6.common import error, info, warning
 from vantage6.common.client.node_client import NodeClient
-from vantage6.common.context import AppContext
 from vantage6.common.globals import (
     FILE_BASED_DATABASE_TYPES,
     HTTP_LOCALHOST,
@@ -20,6 +19,7 @@ from vantage6.common.globals import (
 )
 
 from vantage6.cli.common.new import new
+from vantage6.cli.context.base import AppContext
 from vantage6.cli.context.node import NodeContext
 from vantage6.cli.globals import DEFAULT_NODE_SYSTEM_FOLDERS as N_FOL
 from vantage6.cli.k8s_config import select_k8s_config
