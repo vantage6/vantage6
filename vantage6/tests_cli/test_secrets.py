@@ -360,6 +360,10 @@ class TestHubWizard(unittest.TestCase):
         )
         self.assertEqual(values["store"]["store"]["smtpServer"]["user"], "u")
         for component in ("hq", "store"):
+            self.assertEqual(
+                values[component][component]["cors_allowed_origins"],
+                ["https://portal.example.org"],
+            )
             self.assertIs(values[component][component]["production"], True)
 
         k8s_cfg, hub_secrets = store_credentials.call_args.args

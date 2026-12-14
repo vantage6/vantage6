@@ -145,6 +145,7 @@ def cli_hub_new(
             "logging": {
                 "level": base_config["log_level"],
             },
+            "cors_allowed_origins": [base_config["ui_url"]],
         },
     }
     if base_config["has_store"]:
@@ -183,6 +184,7 @@ def cli_hub_new(
                     "level": base_config["log_level"],
                 },
                 "api_path": "/store",
+                "cors_allowed_origins": [base_config["ui_url"]],
             }
         }
         # the auth configuration renders the SMTP settings in the realm import
