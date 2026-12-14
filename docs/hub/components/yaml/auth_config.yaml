@@ -12,7 +12,9 @@ keycloak:
 
   # Whether to use production settings. Note that this setting impacts many settings.
   # In case it is false, this causes users and secrets to be set to simple, non-secure
-  # (initial) values. Always set this to true in production environments.
+  # (initial) values. Always set this to true in production environments. In
+  # production mode, the chart refuses to render when a secret given in this file has
+  # a well-known default value.
   production: true
 
   # TLS settings - should be enabled for production environments when Keycloak

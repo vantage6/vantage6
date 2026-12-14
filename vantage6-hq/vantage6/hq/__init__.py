@@ -52,7 +52,7 @@ from vantage6.common.globals import (
 
 from vantage6.cli.context.hq import HQContext
 
-from vantage6.backend.common import Vantage6App
+from vantage6.backend.common import Vantage6App, url_password
 from vantage6.backend.common.auth import ensure_keycloak_audiences
 from vantage6.backend.common.globals import DEFAULT_HQ_STORE_READER_KEYCLOAK_CLIENT
 from vantage6.backend.common.metrics import Metrics, start_prometheus_exporter
@@ -229,6 +229,17 @@ class HQApp(Vantage6App):
         """Validate that the required environment variables are set."""
         super().validate_required_env_vars()
         validate_required_env_vars(RequiredHQEnvVars)
+
+    def secrets_to_check(self) -> dict[str, str | None]:
+        """Secrets that may not have a well-known default value in production."""
+        return super().secrets_to_check() | {
+            "Keycloak admin password": os.environ.get(
+                RequiredHQEnvVars.KEYCLOAK_ADMIN_PASSWORD.value
+            ),
+            "RabbitMQ password": url_password(
+                self.ctx.config.get("rabbitmq", {}).get("uri")
+            ),
+        }
 
     def configure_flask(self) -> None:
         """

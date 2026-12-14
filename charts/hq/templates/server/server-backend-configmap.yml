@@ -12,6 +12,7 @@ data:
     algorithm_stores: []
     api_path: {{ .Values.hq.apiPath }}
     description: {{ .Values.hq.description }}
+    production: {{ ne .Values.hq.production false }}
     jwt_container_token_expires_hours: {{ (.Values.hq.jwt).container_token_expires_hours | default 168 }}
     logging:
       backup_count: {{ .Values.hq.logging.backup_count }}

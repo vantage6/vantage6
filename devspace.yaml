@@ -317,6 +317,8 @@ deployments:
               intervalSeconds: 5
         hq:
           standalone: true
+          # development uses well-known secrets, which production mode refuses
+          production: false
           image: ${HQ_IMAGE} # needed for automatic image tag update
           imagePullPolicy: IfNotPresent
           keycloak:
@@ -387,6 +389,8 @@ deployments:
               intervalSeconds: 5
         store:
           standalone: true
+          # development uses well-known secrets, which production mode refuses
+          production: false
           image: ${STORE_IMAGE}
           imagePullPolicy: IfNotPresent
           baseUrl: http://localhost:7602

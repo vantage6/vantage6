@@ -132,6 +132,15 @@ class TestTemplatesWithoutDefaultSecrets(unittest.TestCase):
         )
         self.assertEqual(rendered["rabbitmq"]["password"], "rabbitmquserpassword")
 
+    def test_production_mode_off_only_in_sandbox(self):
+        config = {**HQ_CONFIG, "hq": {"logging": {}, "existingSecret": "hq-secret"}}
+        for is_sandbox in (False, True):
+            with self.subTest(is_sandbox=is_sandbox):
+                rendered = yaml.safe_load(
+                    _render(HQConfigurationManager, config, is_sandbox=is_sandbox)
+                )
+                self.assertIs(rendered["hq"]["production"], not is_sandbox)
+
 
 class TestHubCredentials(unittest.TestCase):
     def setUp(self):
@@ -350,6 +359,8 @@ class TestHubWizard(unittest.TestCase):
             values["auth"]["keycloak"]["realmImport"]["existingSecret"], names.realm
         )
         self.assertEqual(values["store"]["store"]["smtpServer"]["user"], "u")
+        for component in ("hq", "store"):
+            self.assertIs(values[component][component]["production"], True)
 
         k8s_cfg, hub_secrets = store_credentials.call_args.args
         self.assertEqual(k8s_cfg.namespace, "ns1")

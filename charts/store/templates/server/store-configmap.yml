@@ -7,6 +7,7 @@ data:
   config.yaml: |
     api_path: {{ .Values.store.api_path }}
     description: {{ .Values.store.description }}
+    production: {{ ne .Values.store.production false }}
     {{- if .Values.store.database_pool_size }}
     database_pool_size: {{ .Values.store.database_pool_size }}
     {{- end }}

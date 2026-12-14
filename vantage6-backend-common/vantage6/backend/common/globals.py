@@ -21,6 +21,19 @@ DEFAULT_EMAIL_FROM_ADDRESS = "noreply@vantage6.ai"
 # algorithm stores as itself
 DEFAULT_HQ_STORE_READER_KEYCLOAK_CLIENT = "hq-store-reader-client"
 
+# Secrets used in the sandbox and development setups, and as defaults by earlier
+# versions. HQ and the algorithm store refuse to start with these in production.
+WELL_KNOWN_DEFAULT_SECRETS = frozenset(
+    {
+        "admin",
+        "keycloak",
+        "myadminclientsecret",
+        "mystoreadminclientsecret",
+        "rabbitmquserpassword",
+        "vantage6",
+    }
+)
+
 
 class RequiredBackendEnvVars(StrEnumBase):
     """

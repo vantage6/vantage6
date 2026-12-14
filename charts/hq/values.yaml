@@ -6,6 +6,10 @@ hq:
 
   standalone: true
 
+  # In production mode, HQ refuses to start when a secret has a well-known default
+  # value. Only set this to false for development environments.
+  production: true
+
   apiPath: /hq
   image: ghcr.io/vantage6/infrastructure/hq:uluru
 

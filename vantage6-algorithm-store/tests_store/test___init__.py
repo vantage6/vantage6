@@ -44,6 +44,33 @@ class TestAlgorithmStoreApp(TestResources):
             ],
         )
 
+    def test_refuse_default_secrets(self):
+        """Production mode refuses well-known secrets, development mode allows them"""
+        config = self.backend.ctx.config
+        with (
+            patch.dict(
+                "os.environ", {"KEYCLOAK_ADMIN_CLIENT_SECRET": "a-strong-secret"}
+            ),
+            patch.dict(config, {"uri": "postgresql://vantage6:s3cr%40t@db/vantage6"}),
+        ):
+            self.backend.refuse_default_secrets()
+
+            config["uri"] = "postgresql://vantage6:vantage6@db/vantage6"
+            with self.assertRaisesRegex(ValueError, "database password"):
+                self.backend.refuse_default_secrets()
+
+            config["production"] = False
+            self.backend.refuse_default_secrets()
+
+        with (
+            patch.dict(
+                "os.environ",
+                {"KEYCLOAK_ADMIN_CLIENT_SECRET": "mystoreadminclientsecret"},
+            ),
+            self.assertRaisesRegex(ValueError, "Keycloak admin client secret"),
+        ):
+            self.backend.refuse_default_secrets()
+
     @patch("vantage6.algorithm.store.AlgorithmStoreApp._add_default_roles")
     @patch("vantage6.algorithm.store.AlgorithmStoreApp._add_keycloak_id_to_super_user")
     def test_store_db_initialized(self, mock_add_keycloak_id, mock_add_default_roles):

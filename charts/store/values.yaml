@@ -1,6 +1,10 @@
 # Note that commented-out values should be provided. No default values are provided
 # because that would not be secure.
 store:
+  # In production mode, the store refuses to start when a secret has a well-known
+  # default value. Only set this to false for development environments.
+  production: true
+
   replications: 1
 
   # Name of an existing secret with the store's sensitive configuration. If empty, a

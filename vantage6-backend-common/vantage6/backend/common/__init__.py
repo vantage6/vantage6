@@ -11,6 +11,7 @@ from abc import abstractmethod
 from http import HTTPStatus
 from pathlib import Path
 from types import ModuleType
+from urllib.parse import unquote, urlsplit
 
 import requests
 from flask import Flask, Request, Response, make_response, request, send_from_directory
@@ -41,6 +42,7 @@ from vantage6.backend.common.base import BaseDatabaseSessionManager, BaseModelBa
 from vantage6.backend.common.globals import (
     DEFAULT_SUPPORT_EMAIL_ADDRESS,
     HOST_URI_ENV,
+    WELL_KNOWN_DEFAULT_SECRETS,
     RequiredBackendEnvVars,
 )
 from vantage6.backend.common.jsonable import jsonable
@@ -81,6 +83,7 @@ class Vantage6App:
 
         # validate that the required environment variables are set
         self.validate_required_env_vars()
+        self.refuse_default_secrets()
 
         # initialize, configure Flask
         self.app = Flask(
@@ -182,6 +185,39 @@ class Vantage6App:
     def validate_required_env_vars(self) -> None:
         """Validate that the required environment variables are set."""
         validate_required_env_vars(RequiredBackendEnvVars)
+
+    def secrets_to_check(self) -> dict[str, str | None]:
+        """Secrets that may not have a well-known default value in production."""
+        return {
+            "Keycloak admin client secret": os.environ.get(
+                RequiredBackendEnvVars.KEYCLOAK_ADMIN_CLIENT_SECRET.value
+            ),
+            "database password": url_password(self.ctx.config.get("uri")),
+        }
+
+    def refuse_default_secrets(self) -> None:
+        """
+        Refuse to start in production mode when a secret has a well-known default
+        value.
+
+        Raises
+        ------
+        ValueError
+            If one or more secrets have a well-known default value
+        """
+        if not self.ctx.config.get("production", True):
+            return
+        weak = [
+            name
+            for name, value in self.secrets_to_check().items()
+            if value in WELL_KNOWN_DEFAULT_SECRETS
+        ]
+        if weak:
+            raise ValueError(
+                "Refusing to start in production mode: the following secrets have a "
+                f"well-known default value: {', '.join(weak)}. Set a strong value, or "
+                "set 'production: false' for development environments."
+            )
 
     def _get_keycloak_public_key(self) -> str:
         """Get the public key from the keycloak service."""
@@ -502,6 +538,17 @@ class Vantage6App:
                     "this origin will not be handled properly.",
                     origin,
                 )
+
+
+def url_password(url: str | None) -> str | None:
+    """Return the decoded password of a URL, or None if it has none."""
+    if not url:
+        return None
+    try:
+        password = urlsplit(url).password
+    except ValueError:
+        return None
+    return unquote(password) if password is not None else None
 
 
 def get_backend_service_url(
