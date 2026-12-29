@@ -5,13 +5,67 @@ import re
 from http import HTTPStatus
 
 import requests
-from docker.auth import resolve_repository_name
-from docker.utils import parse_repository_tag
 from requests.auth import HTTPBasicAuth
 
 from vantage6.common import logger_name
 
 log = logging.getLogger(logger_name(__name__))
+
+# Start of code copied from docker-py 7.1.0 (docker/utils/utils.py and docker/auth.py,
+# Apache-2.0), to avoid depending on the docker package for image name parsing only.
+INDEX_NAME = "docker.io"
+
+
+class InvalidRepository(ValueError):
+    pass
+
+
+def parse_repository_tag(repo_name):
+    parts = repo_name.rsplit("@", 1)
+    if len(parts) == 2:
+        return tuple(parts)
+    parts = repo_name.rsplit(":", 1)
+    if len(parts) == 2 and "/" not in parts[1]:
+        return tuple(parts)
+    return repo_name, None
+
+
+def resolve_repository_name(repo_name):
+    if "://" in repo_name:
+        raise InvalidRepository(
+            f"Repository name cannot contain a scheme ({repo_name})"
+        )
+
+    index_name, remote_name = split_repo_name(repo_name)
+    if index_name[0] == "-" or index_name[-1] == "-":
+        raise InvalidRepository(
+            f"Invalid index name ({index_name}). Cannot begin or end with a hyphen."
+        )
+    return resolve_index_name(index_name), remote_name
+
+
+def resolve_index_name(index_name):
+    index_name = convert_to_hostname(index_name)
+    if index_name == f"index.{INDEX_NAME}":
+        index_name = INDEX_NAME
+    return index_name
+
+
+def split_repo_name(repo_name):
+    parts = repo_name.split("/", 1)
+    if len(parts) == 1 or (
+        "." not in parts[0] and ":" not in parts[0] and parts[0] != "localhost"
+    ):
+        # This is a docker index repo (ex: username/foobar or ubuntu)
+        return INDEX_NAME, repo_name
+    return tuple(parts)
+
+
+def convert_to_hostname(url):
+    return url.replace("http://", "").replace("https://", "").split("/", 1)[0]
+
+
+# End of code copied from docker-py
 
 
 def parse_image_name(image: str) -> tuple[str, str, str]:
